@@ -3101,8 +3101,8 @@ function fakeStore() {
       jobs.shift().reject(new Error('写不进去'));
       drainMicrotasks();
     },
-    clear() {
-      Object.keys(data).filter((k) => !k.startsWith('unreadable:')).forEach((k) => delete data[k]);
+    clear(all = false) {
+      Object.keys(data).filter((k) => all || !k.startsWith('unreadable:')).forEach((k) => delete data[k]);
       return Promise.resolve();
     },
     stash() {
@@ -3319,9 +3319,12 @@ test('本机存储：其余的记录（v2）坏了，另存一份读不出来的
   ok(Object.entries(kept).every(([k, v]) => box.data[k] === v) && keysOf(LS.getItem(MONTHS)).join() === '2026-08,2026-09,2026-10', '新记的同一个月不会盖掉留着的那份');
   S.useStore(box);
   eq(settle(S.complete(S.load())).baby.logs.length, 3, '再打开：只读新的月份，留着的那份不混进来');
+  const cleared = M.clearBaby(fresh, Date.now());
+  S.save(fresh);
+  ok(cleared && Object.keys(box.data).length === 3 && Object.keys(box.data).every((k) => k.startsWith('unreadable:')), '只是清除宝宝信息：留着的那份不删');
   S.clear();
-  ok(Object.keys(box.data).every((k) => k.startsWith('unreadable:')) && Object.keys(box.data).length === 3, '清空全部也不删留着的那份');
-  [`${S.KEY}:unreadable`, `${MONTHS}:unreadable`, `${PENDING}:unreadable`].forEach((k) => LS.removeItem(k));
+  eq([Object.keys(box.data), LS.getItem(`${S.KEY}:unreadable`), LS.getItem(`${MONTHS}:unreadable`), LS.getItem(`${PENDING}:unreadable`)], [[], null, null, null],
+    '清空全部：用户确认过找不回来，留着的那份和另存的副本也一起删');
 });
 
 test('本机存储：别的标签页改了才算变了；清除宝宝、清空全部时月份一起删；没有 IndexedDB 就一直用老办法', () => {

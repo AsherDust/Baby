@@ -292,8 +292,9 @@
     if (Object.keys(changed).length) flush(changed);
   }
 
-  // 宝宝的信息清掉了：月份目录、暂存和 IndexedDB 都不要了，之后又有了就先按老办法存
-  function forget() {
+  // 宝宝的信息清掉了：月份目录、暂存和 IndexedDB 都不要了，之后又有了就先按老办法存。
+  // wipe：用户清空全部时连读不出来时留下的 unreadable: 一起删
+  function forget(wipe = false) {
     generation += 1;
     drop(KEY2);
     drop(MONTHS);
@@ -301,7 +302,7 @@
     moved = false;
     known = {};
     const box = store();
-    if (box) (damaged ? box.stash() : box.clear()).catch(() => {});
+    if (box) (damaged && !wipe ? box.stash() : box.clear(wipe)).catch(() => {});
     damaged = false;
   }
 
@@ -329,10 +330,15 @@
     return save(now);
   }
 
+  // 读不出来时另存的副本；清空全部时一起删（IndexedDB 里改了名的月份在 forget 里删）
+  const SPARES = [`${KEY}:unreadable`, `${MONTHS}:unreadable`, `${PENDING}:unreadable`];
+
+  /** 清空全部：用户确认过「清空后找不回来」，读不出来时留下的副本也一起删 */
   function clear() {
-    const used = moved || read(KEY2) != null || read(MONTHS) != null;
+    const used = moved || read(KEY2) != null || read(MONTHS) != null || SPARES.some((k) => read(k) != null);
     drop(KEY);
-    if (used) forget();
+    SPARES.forEach(drop);
+    if (used) forget(true);
     lastSig = signature();
   }
 
@@ -381,8 +387,9 @@
           else s.put(v, m);
         }
       }),
-      // 只清月份，读不出来时留下的 unreadable: 不动
-      clear: () => run('readwrite', (s) => {
+      // 只清月份，读不出来时留下的 unreadable: 不动；all 时全部清掉
+      clear: (all = false) => run('readwrite', (s) => {
+        if (all) return s.clear();
         const q = s.getAllKeys();
         q.onsuccess = () => q.result.filter((k) => !String(k).startsWith(UNREADABLE)).forEach((k) => s.delete(k));
       }),

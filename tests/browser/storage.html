@@ -234,6 +234,10 @@ function seed() {
     let after = await idbKeys();
     for (let i = 0; i < 50 && after.some((k) => !k.startsWith('unreadable:')); i += 1) after = await idbKeys();
     log(kept.length > 0 && after.join() === kept.map((k) => `unreadable:${k}`).join(), '重新建了记录存下：原来的月份改名留着，没有删', `${kept.join()} → ${after.join()}`);
+    a.Baby.storage.clear();
+    let wiped = await idbKeys();
+    for (let i = 0; i < 50 && wiped.length; i += 1) wiped = await idbKeys();
+    log(!wiped.length && !localStorage.getItem(`${KEY}:unreadable`) && !localStorage.getItem(`${MONTHS}:unreadable`), '清空全部：留着的那份和另存的副本也一起删', wiped.join());
     await close(tabA);
     localStorage.clear();
 
