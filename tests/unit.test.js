@@ -661,6 +661,7 @@ test('B 超：校验、取整、标出超出一般范围的', () => {
   eq(a.values, { bpd: 48.3, fl: 35, afi: 4.5, efw: 413 });
   eq([M.usFlag('afi', 4.5), M.usFlag('afi', 12), M.usFlag('afi', 25), M.usFlag('fhr', 170), M.usFlag('dvp', 1.5), M.usFlag('bpd', 1)], ['low', null, 'high', 'high', 'low', null]);
   eq([M.usFlag('afi', 5), M.usFlag('afi', 5.1), M.usFlag('dvp', 2), M.usFlag('dvp', 2.1), M.usFlag('dvp', 8)], ['low', null, 'low', null, 'high'], '羊水正好 5、2 也算偏少');
+  eq([109, 110, 160, 161].map((v) => M.usFlag('fhr', v)), ['low', null, null, 'high'], '胎心 110–160 次/分都正常，两端不算异常');
   const b = M.addUltrasound(s, f({ crl: '45' }, { date: '2026-07-17' }));
   const rows = M.ultrasoundRows(s);
   eq(rows.map((r) => [r.record.id, r.ga, r.prev && r.prev.id]), [[a.id, 154, b.id], [b.id, 84, null]]);
