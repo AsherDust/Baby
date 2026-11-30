@@ -618,6 +618,14 @@ test('血糖：目标值和分级（餐后 1 小时 / 2 小时）', () => {
   eq([M.parseGlucose('5,6'), M.parseGlucose(' 6.25 '), M.parseGlucose('0.5'), M.parseGlucose('abc'), M.parseGlucose('40')], [5.6, 6.3, null, null, null]);
 });
 
+test('血糖的边界：低于 3.3 才算低，能填 1–33.3，按一位小数取整', () => {
+  eq([M.glucoseLevel(3.3, 'fasting', 2), M.glucoseLevel(3.29, 'fasting', 2), M.glucoseLevel(3.3, 'lunch', 1)], ['ok', 'low', 'ok'], '正好 3.3 不算低');
+  eq([M.parseGlucose('1'), M.parseGlucose('0.9'), M.parseGlucose('33.3'), M.parseGlucose('33.4')], [1, null, 33.3, null], '范围两端：1 和 33.3 都能填');
+  eq([M.parseGlucose('5.65'), M.parseGlucose('5.64'), M.parseGlucose('5，6'), M.parseGlucose('05.6')], [5.7, 5.6, 5.6, 5.6], '两位小数四舍五入到一位；中文逗号当小数点');
+  eq([M.parseGlucose('5.'), M.parseGlucose('.5'), M.parseGlucose('5.678')], [null, null, null], '小数点前后要有数字，最多两位小数');
+  eq(zh(M.glucoseError({ date: '2026-10-12', slot: 'lunch', value: '0.9' }, '2026-10-12')), '血糖填 1–33.3 之间的数，单位是 mmol/L，例如 5.2', '超出范围有提示');
+});
+
 test('血糖：同一天同一时间点只留一条，按天汇总', () => {
   const s = M.createState({ dueDate: DUE });
   const g = (date, slot, value) => ({ date, slot, value });
