@@ -754,6 +754,14 @@
     return rows.filter((r) => r.status !== 'done' && (r.booked === today || r.booked === tomorrow));
   }
 
+  /** 疫苗、体检有没有要宝宝页留意的：今天明天约了的、今天刚好可以打的、过了时间还没记的（底部「宝宝」的红点） */
+  function needsAttention(b, book, today) {
+    const vaccines = vaccineRows(b, book, today);
+    const exams = examRows(b, book, today);
+    return vaccineReminders(vaccines, today).length > 0 || examReminders(exams, today).length > 0
+      || vaccines.some((r) => r.status === 'late') || exams.some((r) => r.status === 'late');
+  }
+
   function setExam(b, id, patch) {
     const rec = { done: null, booked: null, ...(b.exams[id] || {}), ...patch };
     if (rec.done || rec.booked) b.exams[id] = rec;
@@ -985,6 +993,7 @@
     examRows,
     nextExam,
     examReminders,
+    needsAttention,
     setExam,
     markPastExams,
     paperRows,

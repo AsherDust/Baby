@@ -1835,6 +1835,22 @@ test('儿保体检：产后访视和 42 天检查按天算，之后按月龄到�
   eq(b.exams.d42, undefined);
 });
 
+test('底部「宝宝」的红点：过了时间的体检和过了时间的疫苗一样算', () => {
+  const b = newborn('2026-01-15');
+  const allDone = (today) => BOOKB.vaccines.forEach((v) => {
+    const r = Bb.vaccineRows(b, BOOKB, today).find((x) => x.id === v[0]);
+    if (r.status === 'late' || r.status === 'due') Bb.setVaccine(b, v[0], { done: today });
+  });
+  allDone('2026-03-01');
+  ok(Bb.vaccineRows(b, BOOKB, '2026-03-01').every((r) => r.status !== 'late'), '疫苗都打了');
+  eq(Bb.examRows(b, BOOKB, '2026-03-01').find((r) => r.id === 'visit').status, 'late');
+  eq(Bb.needsAttention(b, BOOKB, '2026-03-01'), true, '产后访视过了时间没记：有红点');
+  Bb.setExam(b, 'visit', { done: '2026-01-20' });
+  eq(Bb.needsAttention(b, BOOKB, '2026-03-01'), false, '记上做过了：没有红点');
+  Bb.setExam(b, 'd42', { booked: '2026-03-02' });
+  eq(Bb.needsAttention(b, BOOKB, '2026-03-01'), true, '明天约了体检：有红点');
+});
+
 test('长牙：20 颗，按月龄标出这阵子会长的；记下第一颗时里程碑跟着记；满 13 个月还没长算晚', () => {
   const b = newborn('2026-01-15');
   let rows = Bb.teethRows(b, BOOKB, '2026-08-20');

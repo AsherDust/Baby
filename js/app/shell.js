@@ -116,11 +116,7 @@
     const icons = { today: A.icon.home, records: A.icon.notes, checkups: A.icon.calendarHeart, tools: A.icon.grid, journal: A.icon.smile, baby: A.icon.bottle };
     const b = app.state.baby;
     let dot = M.reminders(M.scheduleRows(app.state, ui.today)).length ? 'checkups' : '';
-    if (b) {
-      const rows = Bb.vaccineRows(b, BOOK, ui.today);
-      const exams = Bb.examReminders(Bb.examRows(b, BOOK, ui.today), ui.today);
-      dot = Bb.vaccineReminders(rows, ui.today).length || rows.some((r) => r.status === 'late') || exams.length ? 'baby' : '';
-    }
+    if (b) dot = Bb.needsAttention(b, BOOK, ui.today) ? 'baby' : '';
     const current = b && route.section === 'checkups' ? 'records' : route.section;
     return `
       <nav class="tabbar" aria-label="主菜单">
