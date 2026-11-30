@@ -232,10 +232,11 @@
     const list = app.state.bp.slice().reverse();
     const meta = list.length ? `最近 7 天量了 ${sum.count} 次${sum.high ? ` · ${sum.high} 次偏高` : ''} · 共 ${list.length} 条` : '还没有记录';
     const level = sum.latest ? M.bpLevel(sum.latest) : 'ok';
+    const high = M.BP_LIMITS.high.join('/');
     const alert = {
-      severe: '最近一次 ≥160/110，很高了。静坐 5 分钟再量一次，还是这么高就马上去医院。',
-      high: '最近一次 ≥140/90，偏高。静坐休息后再量；隔 4 小时两次都偏高，或者有头痛、眼花、上腹痛、突然浮肿，尽快去医院。',
-      low: '最近一次偏低（低于 90/60）。起身慢一点；头晕、心慌、眼前发黑要告诉医生。',
+      severe: `最近一次 ≥${M.BP_LIMITS.severe.join('/')}，很高了。静坐 5 分钟再量一次，还是这么高就马上去医院。`,
+      high: `最近一次 ≥${high}，偏高。静坐休息后再量；隔 4 小时两次都偏高，或者有头痛、眼花、上腹痛、突然浮肿，尽快去医院。`,
+      low: `最近一次偏低（低于 ${M.BP_LIMITS.low.join('/')}）。起身慢一点；头晕、心慌、眼前发黑要告诉医生。`,
     }[level];
     const rows = list.slice(0, 30).map((r) => {
       const lv = M.bpLevel(r);
@@ -272,9 +273,9 @@
         </form>
         ${list.length >= 2 ? `
           <div class="chart" id="bp-chart"></div>
-          <p class="bp-legend"><span class="bp-key"></span>高压 <span class="bp-key bp-key-2"></span>低压 <span class="bp-key bp-key-guide"></span>140/90 参考线</p>` : ''}
+          <p class="bp-legend"><span class="bp-key"></span>高压 <span class="bp-key bp-key-2"></span>低压 <span class="bp-key bp-key-guide"></span>${high} 参考线</p>` : ''}
         ${rows ? `<ul class="rec-list">${rows}</ul>` : `<div class="empty empty-compact"><span class="empty-art empty-icon">${A.icon.heartPulse}</span><p>孕中晚期每次产检都会量血压。<br>医生让在家监测的话，记在这里，复诊时给医生看。</p></div>`}
-        <p class="fineprint">怎么量：安静坐 5 分钟，手臂和心脏一样高，袖带绑在上臂；每天固定时间量，连量两次取平均。140/90 及以上算偏高，以医生的判断为准。</p>
+        <p class="fineprint">怎么量：安静坐 5 分钟，手臂和心脏一样高，袖带绑在上臂；每天固定时间量，连量两次取平均。${high} 及以上算偏高，以医生的判断为准。</p>
       </article>`;
   }
 
@@ -308,7 +309,7 @@
     }
     const alerts = [];
     if (sum.high >= 2) alerts.push(['high', `最近 7 天有 ${sum.high} 次超过目标。下次产检把这张表给医生看；已经确诊妊娠糖尿病的，按医生说的调整饮食和运动。`]);
-    if (sum.low) alerts.push(['low', '有低于 3.3 的记录。低血糖会心慌、出汗、手抖，随身带几块糖；经常出现要告诉医生。']);
+    if (sum.low) alerts.push(['low', `有低于 ${M.GLUCOSE_LOW} 的记录。低血糖会心慌、出汗、手抖，随身带几块糖；经常出现要告诉医生。`]);
 
     const head = `<tr><th scope="col">日期</th>${C.GLUCOSE_SLOTS.map((s) => `<th scope="col">${s.short}</th>`).join('')}</tr>`;
     const body = dates.map((date) => {
@@ -345,7 +346,7 @@
         </form>
         <div class="gl-target">
           <div class="gl-after" role="group" aria-label="餐后按几小时测">${afterBtn(1)}${afterBtn(2)}</div>
-          <p>目标：空腹 &lt;5.3 · 餐后 ${after} 小时 &lt;${M.glucoseTarget('lunch', after)} · 睡前 &lt;6.7</p>
+          <p>目标：空腹 &lt;${M.glucoseTarget('fasting', after)} · 餐后 ${after} 小时 &lt;${M.glucoseTarget('lunch', after)} · 睡前 &lt;${M.glucoseTarget('night', after)}</p>
         </div>
         <div class="gl-wrap">
           <table class="gl-table">
@@ -353,7 +354,7 @@
             <tbody>${body}</tbody>
           </table>
         </div>
-        <p class="gl-legend"><span class="gl-key is-high"></span>超过目标 <span class="gl-key is-low"></span>低于 3.3 · 点格子可以改</p>
+        <p class="gl-legend"><span class="gl-key is-high"></span>超过目标 <span class="gl-key is-low"></span>低于 ${M.GLUCOSE_LOW} · 点格子可以改</p>
         <p class="fineprint">餐后时间从吃第一口饭算起。目标值参考《妊娠期高血糖诊治指南（2022）》，医生另有要求的按医生的。</p>
       </article>`;
   }

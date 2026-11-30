@@ -39,10 +39,13 @@
   const CONTRACTION_KEEP = 7 * 86400000;
   const CONTRACTION_LONG = 5 * 60000;
 
-  // 血压：孕期 ≥140/90 算高，≥160/110 算严重
+  // 孕期血压分级阈值，顺序为收缩压 / 舒张压。
+  const BP_LIMITS = Object.freeze({
+    severe: Object.freeze([160, 110]),
+    high: Object.freeze([140, 90]),
+    low: Object.freeze([90, 60]),
+  });
   const BP_RANGE = { sys: [60, 250], dia: [30, 150], pulse: [30, 220] };
-  // 血糖（mmol/L）：低于 3.3 偏低；《妊娠期高血糖诊治指南（2022）》的目标是空腹 <5.3、餐后 1 小时 <7.8、2 小时 <6.7，
-  // 到了目标值就算偏高。睡前按餐后 2 小时的算
   const GLUCOSE_RANGE = [1, 33.3];
   const GLUCOSE_LOW = 3.3;
 
@@ -959,11 +962,12 @@
     return { record, index };
   }
 
-  /** severe ≥160/110 / high ≥140/90 / low <90/60 / ok */
+  /** 任一项达到偏高或很高的阈值就分到对应等级，偏低用严格小于。 */
   function bpLevel(r) {
-    if (r.sys >= 160 || r.dia >= 110) return 'severe';
-    if (r.sys >= 140 || r.dia >= 90) return 'high';
-    if (r.sys < 90 || r.dia < 60) return 'low';
+    const { severe, high, low } = BP_LIMITS;
+    if (r.sys >= severe[0] || r.dia >= severe[1]) return 'severe';
+    if (r.sys >= high[0] || r.dia >= high[1]) return 'high';
+    if (r.sys < low[0] || r.dia < low[1]) return 'low';
     return 'ok';
   }
 
@@ -982,13 +986,13 @@
 
   // ---- 血糖 ----
 
+  /** 血糖目标（mmol/L）参考《妊娠期高血糖诊治指南（2022）》，睡前按餐后 2 小时的算。 */
   function glucoseTarget(slot, after) {
     if (slot === 'fasting') return 5.3;
-    if (slot === 'night') return 6.7;
-    return after === 1 ? 7.8 : 6.7;
+    return slot !== 'night' && after === 1 ? 7.8 : 6.7;
   }
 
-  /** low 低于 3.3 / high 到了目标值 / ok */
+  /** 到了目标值就算偏高。 */
   function glucoseLevel(value, slot, after) {
     if (value < GLUCOSE_LOW) return 'low';
     return value >= glucoseTarget(slot, after) ? 'high' : 'ok';
@@ -1387,11 +1391,13 @@
     removeContraction,
     contractionRows,
     contractionStats,
+    BP_LIMITS,
     bpError,
     addBp,
     removeBp,
     bpLevel,
     bpSummary,
+    GLUCOSE_LOW,
     parseGlucose,
     glucoseTarget,
     glucoseLevel,

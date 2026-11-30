@@ -90,6 +90,7 @@ iframe.onload = async () => {
     log(/正常/.test(text('.rec-row .tag')) && /心率 80/.test(text('.rec-row')), '列表显示正常和心率');
     submit('form[data-form="add-bp"]', { date: '2026-10-11', time: '20:00', sys: '145', dia: '95', pulse: '' });
     log(state().bp.length === 2 && $('#bp-chart svg') && $$('#bp-chart .c-line').length === 2 && $('.bp-legend'), '两条以上画出高压、低压两条线');
+    log($$('#bp-chart .c-guide').length === 2 && text('.bp-legend').includes('140/90 参考线'), '血压图有两条偏高阈值参考线');
     log(!$('.rec-alert'), '最近一次正常时不提醒');
     submit('form[data-form="add-bp"]', { date: '2026-10-12', time: '21:30', sys: '162', dia: '112' });
     log($('.rec-alert-severe') && /很高/.test(toastText()), '最近一次很高时醒目提醒', toastText());
@@ -164,6 +165,22 @@ iframe.onload = async () => {
     sheet().querySelector('[data-action="close-dialog"]').click();
     await settle();
     log(!sheet().open && !isSheetEntry(), '点关闭也会把历史退回去', `open=${sheet().open} state=${JSON.stringify(w.history.state)} hash=${w.location.hash} len=${w.history.length}`);
+
+    // ---- 就诊小结使用相同的血压阈值和餐后血糖目标 ----
+    await nav('#/tools/report');
+    const reportNote = (title) => $$('#report .rp-part').find((part) => part.querySelector('h2').textContent === title)
+      .querySelector('.rp-note').textContent;
+    log(reportNote('血压').includes('2 次偏高（≥140/90）') && $$('#report tr.rp-high').length === 2,
+      '就诊小结按血压偏高阈值标红');
+    log(reportNote('血糖（mmol/L）').includes('空腹 <5.3，餐后 <7.8，睡前 <6.7') && !$('#report td.rp-high'),
+      '就诊小结使用餐后 1 小时目标');
+    await nav('#/records/glucose');
+    $('[data-action="glucose-after"][data-after="2"]').click();
+    await nav('#/tools/report');
+    log(reportNote('血糖（mmol/L）').includes('空腹 <5.3，餐后 <6.7，睡前 <6.7') && text('#report td.rp-high') === '7.5',
+      '切换餐后 2 小时后就诊小结更新目标和标红');
+    await nav('#/records/glucose');
+    $('[data-action="glucose-after"][data-after="1"]').click();
 
     // ---- B 超 ----
     await nav('#/checkups/ultrasound');

@@ -103,14 +103,15 @@
     </svg>`;
   }
 
-  /** 血压折线（最近 14 次，等间距）：高压、低压两条线，140 / 90 两条参考线 */
+  /** 血压折线（最近 14 次，等间距）：高压、低压两条线，另画偏高阈值作参考 */
   function bp({ records, width, height }) {
     const list = records.slice(-14);
     if (!list.length) return '';
     const pad = { l: 34, r: 16, t: 16, b: 26 };
     const iw = width - pad.l - pad.r;
     const ih = height - pad.t - pad.b;
-    const vals = list.flatMap((r) => [r.sys, r.dia]).concat(140, 90);
+    const guides = M.BP_LIMITS.high;
+    const vals = list.flatMap((r) => [r.sys, r.dia]).concat(guides);
     const y0 = Math.floor((Math.min(...vals) - 10) / 20) * 20;
     const y1 = Math.ceil((Math.max(...vals) + 10) / 20) * 20;
     const n = list.length;
@@ -123,7 +124,7 @@
       out.push(`<line x1="${pad.l}" x2="${width - pad.r}" y1="${y}" y2="${y}" class="c-grid"/>`);
       out.push(`<text x="${pad.l - 8}" y="${y}" dy="0.35em" text-anchor="end" class="c-label">${v}</text>`);
     }
-    for (const g of [140, 90]) {
+    for (const g of guides) {
       const y = f1(sy(g));
       out.push(`<line x1="${pad.l}" x2="${width - pad.r}" y1="${y}" y2="${y}" class="c-guide"/>`);
     }

@@ -124,8 +124,8 @@
     return `
       ${part('基本情况', basics)}
       ${part('体重', weight)}
-      ${part('血压', bpTable, `最近 7 天量了 ${bpSum.count} 次${bpSum.high ? `，${bpSum.high} 次偏高（≥140/90）` : ''}；标红的是偏高的。`)}
-      ${part('血糖（mmol/L）', glTable, `餐后按 ${after} 小时测；目标空腹 &lt;5.3，餐后 &lt;${M.glucoseTarget('breakfast', after)}，睡前 &lt;6.7。最近 7 天 ${glSum.high} 次偏高${glSum.low ? `、${glSum.low} 次偏低` : ''}，标红的是超出目标的。`)}
+      ${part('血压', bpTable, `最近 7 天量了 ${bpSum.count} 次${bpSum.high ? `，${bpSum.high} 次偏高（≥${M.BP_LIMITS.high.join('/')}）` : ''}；标红的是偏高的。`)}
+      ${part('血糖（mmol/L）', glTable, `餐后按 ${after} 小时测；目标空腹 &lt;${M.glucoseTarget('fasting', after)}，餐后 &lt;${M.glucoseTarget('breakfast', after)}，睡前 &lt;${M.glucoseTarget('night', after)}。最近 7 天 ${glSum.high} 次偏高${glSum.low ? `、${glSum.low} 次偏低` : ''}，标红的是超出目标的。`)}
       ${part('用药', drugTable, '怀孕以来吃过的药都在这里，包括已经停了的。')}
       ${part('补剂', supplementTable, '正在吃的，和最近一个月停掉的。')}
       ${part('最近一次 B 超', usBody)}
