@@ -531,7 +531,7 @@
     },
 
     'export-ics'() {
-      const rows = M.scheduleRows(app.state, ui.today).filter((r) => !r.ck.done && r.status.diff >= 0);
+      const rows = M.calendarRows(app.state, ui.today);
       if (!rows.length) return toast('没有需要提醒的产检了');
       downloadCalendar(rows, '产检日程.ics');
       toast(`导出了 ${rows.length} 次产检，打开下载的文件就能加进日历`);

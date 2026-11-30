@@ -542,6 +542,17 @@
     return rows.find((r) => ['today', 'open', 'upcoming'].includes(r.status.kind)) || null;
   }
 
+  /**
+   * 导出到日历的产检：还没做、还来得及去的（今天、以后的，和建议日子过了但窗口还开着的）。
+   * 没约、建议日子已经过了的放在今天，和疫苗、儿保体检的导出一样
+   */
+  function calendarRows(state, today) {
+    const lmp = D.lmpFromDue(state.profile.dueDate);
+    return scheduleRows(state, today)
+      .filter((r) => ['today', 'open', 'upcoming'].includes(r.status.kind))
+      .map((r) => (r.status.kind === 'open' ? { ...r, status: { ...r.status, date: today, diff: 0, ga: D.diffDays(lmp, today) } } : r));
+  }
+
   /** 页面顶部要提醒的：今天和明天的产检 */
   function reminders(rows) {
     return rows.filter((r) => !r.ck.done && (r.status.diff === 0 || r.status.diff === 1));
@@ -1331,6 +1342,7 @@
     pelvicWeek,
     checkupStatus,
     scheduleRows,
+    calendarRows,
     nextCheckup,
     reminders,
     pendingNotifications,

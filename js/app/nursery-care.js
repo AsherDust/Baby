@@ -329,7 +329,7 @@
 
     'vaccine-ics'() {
       const b = kid();
-      // 已经可以打、还没约的，提醒放在今天
+      // 已经可以打、还没约的，提醒放在今天；过了建议时间的疫苗还要补打，照样导出（体检、产检过了窗口就不导出了）
       const rows = Bb.vaccineRows(b, BOOK, ui.today).filter((r) => r.status !== 'done')
         .map((r) => (r.booked && r.booked >= ui.today ? r : { ...r, booked: null, due: r.due < ui.today ? ui.today : r.due }));
       if (!rows.length) return oops('没有要提醒的疫苗了');

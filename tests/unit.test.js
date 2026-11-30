@@ -286,6 +286,20 @@ test('下一次产检：窗口期内还没约的排最前', () => {
   eq(M.nextCheckup(M.scheduleRows(s, '2026-07-20')), null);
 });
 
+test('导出到日历的产检：还没做、还来得及的；建议日子过了但窗口还开着的放在今天', () => {
+  const s = M.createState({ dueDate: DUE });
+  s.checkups.filter((c) => c.target < 84).forEach((c) => { c.done = true; });
+  M.addCheckup(s, { title: '复查血常规', date: '2026-07-01', items: [] });
+  const today = '2026-07-20';
+  eq(M.checkupStatus(s.checkups.find((c) => c.id === 'nt'), DUE, today).kind, 'open', '前提：NT 的建议日子过了，窗口还开着');
+  const rows = M.calendarRows(s, today);
+  const nt = rows.find((r) => r.ck.id === 'nt');
+  ok(nt && nt.status.date === today && nt.status.ga === D.diffDays(D.lmpFromDue(DUE), today), 'NT 导出了，放在今天，孕周按今天算');
+  ok(rows.every((r) => !r.ck.done && r.ck.title !== '复查血常规'), '做过的、约好的日子已经过了的不导出');
+  eq(rows.length, M.scheduleRows(s, today).filter((r) => ['today', 'open', 'upcoming'].includes(r.status.kind)).length, '其余还没到的都导出');
+  ok(Cal.checkupEvent(nt.ck, nt.status).date === today, '日历事件的日子是今天');
+});
+
 test('页面提醒只包含今天和明天、没完成的产检', () => {
   const s = M.createState({ dueDate: DUE });
   M.updateCheckup(s, 'ogtt', { date: '2026-10-13' });
