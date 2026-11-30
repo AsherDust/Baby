@@ -252,6 +252,29 @@
     }).then(() => { writing -= 1; });
   }
 
+  // 主记录和月份暂存要一起生效；后面的键写不进去时，倒着还原已经写过的键。
+  function writeSplit(writes) {
+    const applied = [];
+    try {
+      for (const [key, value, previous] of writes) {
+        localStorage.setItem(key, value);
+        applied.push([key, value, previous]);
+      }
+    } catch (error) {
+      for (const [key, value, previous] of applied.reverse()) {
+        try {
+          // 别盖掉其他标签页已经写进去的更新。
+          if (localStorage.getItem(key) !== value) continue;
+          if (previous == null) localStorage.removeItem(key);
+          else localStorage.setItem(key, previous);
+        } catch (e) {
+          // 存储被禁用时可能退不回这一项，仍继续还原别的键。
+        }
+      }
+      throw error;
+    }
+  }
+
   function save(state) {
     Baby.merge.track(state);
     try {
@@ -267,15 +290,20 @@
           const v = parts[m] || '[]';
           if (v !== (known[m] || '[]')) changed[m] = v;
         }
-        if (Object.keys(changed).length) {
-          const pending = parsed(read(PENDING), {});
+        const hasChanges = Object.keys(changed).length > 0;
+        const writes = [];
+        if (hasChanges) {
+          const previous = read(PENDING);
+          const pending = parsed(previous, {});
           for (const [m, v] of Object.entries(changed)) pending[m] = JSON.parse(v);
-          localStorage.setItem(PENDING, JSON.stringify(pending));
+          writes.push([PENDING, JSON.stringify(pending), previous]);
         }
-        localStorage.setItem(KEY2, JSON.stringify(withoutLogs(state)));
-        if (read(KEY) !== MARK) localStorage.setItem(KEY, MARK);
+        writes.push([KEY2, JSON.stringify(withoutLogs(state)), read(KEY2)]);
+        const marker = read(KEY);
+        if (marker !== MARK) writes.push([KEY, MARK, marker]);
+        writeSplit(writes);
         known = parts;
-        if (Object.keys(changed).length) flush(changed);
+        if (hasChanges) flush(changed);
       }
       lastSig = signature();
       return true;

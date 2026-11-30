@@ -3194,6 +3194,42 @@ test('本机存储：只写改了的月份；写不进去就留在暂存里，�
   ok(!('2026-08' in box.data) && !keysOf(LS.getItem(MONTHS)).includes('2026-08') && keysOf(LS.getItem(PENDING)).join() === '2026-09', '八月从 IndexedDB 和目录里去掉；九月还在暂存里');
 });
 
+test('本机存储：合并家人的记录时主记录存不下，保留原来的月份暂存，可以重试', () => {
+  const LS = fakeLocalStorage();
+  const box = fakeStore();
+  const mine = threeMonths();
+  globalThis.localStorage = LS;
+  S.useStore(box);
+  ok(moveIn(box, mine), '日常记录已搬进 IndexedDB');
+  const addDiaper = (s, date) => Bb.addLog(s.baby,
+    Bb.readLog('diaper', { date, time: '09:00', pee: true }, tAt('2026-10-12', '12:00')));
+  addDiaper(mine, '2026-09-16');
+  S.save(mine);
+  box.fail();
+  const other = JSON.parse(JSON.stringify(mine));
+  addDiaper(other, '2026-09-17');
+  M.upsertWeight(other, '2026-10-12', 57);
+  const merged = Mg.merge(mine, other).state;
+  const saved = new Map(LS.m);
+  const { setItem } = LS;
+  LS.setItem = (key, value) => {
+    if (key === S.KEY2) throw new Error('QuotaExceededError');
+    setItem(key, value);
+  };
+  ok(!S.save(merged), '主记录写入失败');
+  LS.setItem = setItem;
+  ok(LS.m.size === saved.size && [...saved].every(([key, value]) => LS.getItem(key) === value),
+    '之前未写进 IndexedDB 的九月暂存和主记录都保留');
+  eq(box.jobs.length, 0, '失败的合并没有排进 IndexedDB');
+  ok(!S.changedElsewhere(), '其他标签页无需重载这次失败的合并');
+  ok(S.save(merged), '可以重试');
+  box.done();
+  S.useStore(box);
+  const reopened = settle(S.complete(S.load()));
+  eq(reopened.weights, merged.weights, '重试后读回合并后的体重');
+  eq(reopened.baby.logs, merged.baby.logs, '重试后读回两边的日常记录');
+});
+
 test('本机存储：IndexedDB 读不出来时只存其余的记录、不碰月份；找不到的月份记下来提示', () => {
   const LS = globalThis.localStorage;
   const box = fakeStore();
