@@ -7,6 +7,8 @@
   //   honey-pot:v2:pending  改了、还没确认写进 IndexedDB 的月份。localStorage 是马上写下的，
   //                         写到一半关掉页面也不丢；打开时以它为准，确认写好以后才删
   // IndexedDB 用不了（或者一直写不进去）时，日常记录就留在 honey-pot:v1 里，和搬之前一样
+  // honey-pot:v2 读不出来时，它、月份目录、暂存都另存一份 :unreadable，IndexedDB 里的月份改名成 unreadable:YYYY-MM 留着，
+  // 不会因为之后重新建了记录就被清掉，也不会被新记的同一个月盖掉
   const Baby = globalThis.Baby || (globalThis.Baby = {});
   const { hash } = Baby.util;
 
@@ -15,6 +17,7 @@
   const KEY2 = `${APP}:v2`;
   const MONTHS = `${KEY2}:months`;
   const PENDING = `${KEY2}:pending`;
+  const UNREADABLE = 'unreadable:';
   const MARK = JSON.stringify({ app: APP, movedTo: KEY2 });
   // 这几项变了就是记录变了（别的标签页收到 storage 事件时用）
   const KEYS = [KEY, KEY2, MONTHS, PENDING];
@@ -26,6 +29,8 @@
   // IndexedDB 读不出来：只存其余的记录，不碰月份
   let broken = false;
   let lost = [];
+  // 这次打开时 honey-pot:v2 读不出来：之后要丢掉月份时只改名留着，不删
+  let damaged = false;
   let db;
   let writing = 0;
   // 清空、清除宝宝信息以后加一，之前发出去的写入写完了也别再动目录和暂存
@@ -90,6 +95,20 @@
     }
   }
 
+  // honey-pot:v2 读不出来：月份目录和暂存（暂存里是还没进 IndexedDB 的记录）也各留一份
+  function keepDamaged(raw) {
+    damaged = true;
+    keepUnreadable(raw);
+    for (const k of [MONTHS, PENDING]) {
+      const v = read(k);
+      try {
+        if (v != null) localStorage.setItem(`${k}:unreadable`, v);
+      } catch (e) {
+        // 存储已满时只能放弃这份副本
+      }
+    }
+  }
+
   function assemble(main, parts) {
     const logs = Object.keys(parts).sort().flatMap((m) => parsed(parts[m], []));
     return Baby.model.normalize(main.baby ? { ...main, baby: { ...main.baby, logs } } : main);
@@ -103,6 +122,7 @@
     const raw2 = read(KEY2);
     const raw = raw2 || read(KEY);
     lastSig = signature();
+    damaged = false;
     if (!raw) {
       moved = false;
       known = {};
@@ -112,7 +132,8 @@
     try {
       main = JSON.parse(raw);
     } catch (e) {
-      keepUnreadable(raw);
+      if (raw2) keepDamaged(raw);
+      else keepUnreadable(raw);
       return null;
     }
     try {
@@ -151,7 +172,8 @@
     } catch (e) {
       // 下面另存一份
     }
-    keepUnreadable(raw);
+    if (raw2) keepDamaged(raw);
+    else keepUnreadable(raw);
     return null;
   }
 
@@ -277,7 +299,8 @@
     moved = false;
     known = {};
     const box = store();
-    if (box) box.clear().catch(() => {});
+    if (box) (damaged ? box.stash() : box.clear()).catch(() => {});
+    damaged = false;
   }
 
   /**
@@ -347,7 +370,7 @@
       tx.onabort = () => reject(tx.error);
     }));
     return {
-      keys: () => run('readonly', (s) => s.getAllKeys()).then((q) => q.result.map(String)),
+      keys: () => run('readonly', (s) => s.getAllKeys()).then((q) => q.result.map(String).filter((k) => !k.startsWith(UNREADABLE))),
       read: (months) => run('readonly', (s) => months.map((m) => [m, s.get(m)]))
         .then((reqs) => Object.fromEntries(reqs.map(([m, q]) => [m, q.result]))),
       write: (changes) => run('readwrite', (s) => {
@@ -356,7 +379,22 @@
           else s.put(v, m);
         }
       }),
-      clear: () => run('readwrite', (s) => s.clear()),
+      // 只清月份，读不出来时留下的 unreadable: 不动
+      clear: () => run('readwrite', (s) => {
+        const q = s.getAllKeys();
+        q.onsuccess = () => q.result.filter((k) => !String(k).startsWith(UNREADABLE)).forEach((k) => s.delete(k));
+      }),
+      // 月份都改名成 unreadable:YYYY-MM（之前留下的同名副本被换掉，只留一份）
+      stash: () => run('readwrite', (s) => {
+        const q = s.getAllKeys();
+        q.onsuccess = () => q.result.filter((k) => !String(k).startsWith(UNREADABLE)).forEach((k) => {
+          const g = s.get(k);
+          g.onsuccess = () => {
+            s.put(g.result, `${UNREADABLE}${k}`);
+            s.delete(k);
+          };
+        });
+      }),
     };
   }
 
@@ -391,6 +429,7 @@
       known = {};
       broken = false;
       lost = [];
+      damaged = false;
       lastSig = '';
     },
     writing: () => writing,

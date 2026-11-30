@@ -3086,7 +3086,7 @@ function fakeStore() {
       this.reads += 1;
       return this.failRead ? Promise.reject(new Error('读不出来')) : Promise.resolve(Object.fromEntries(months.map((m) => [m, data[m]])));
     },
-    keys() { return this.failRead ? Promise.reject(new Error('读不出来')) : Promise.resolve(Object.keys(data)); },
+    keys() { return this.failRead ? Promise.reject(new Error('读不出来')) : Promise.resolve(Object.keys(data).filter((k) => !k.startsWith('unreadable:'))); },
     write(changes) { return new Promise((resolve, reject) => jobs.push({ changes, resolve, reject })); },
     done() {
       const job = jobs.shift();
@@ -3102,7 +3102,14 @@ function fakeStore() {
       drainMicrotasks();
     },
     clear() {
-      Object.keys(data).forEach((k) => delete data[k]);
+      Object.keys(data).filter((k) => !k.startsWith('unreadable:')).forEach((k) => delete data[k]);
+      return Promise.resolve();
+    },
+    stash() {
+      Object.keys(data).filter((k) => !k.startsWith('unreadable:')).forEach((k) => {
+        data[`unreadable:${k}`] = data[k];
+        delete data[k];
+      });
       return Promise.resolve();
     },
   };
@@ -3260,19 +3267,37 @@ test('本机存储：暂存坏了，已经写进 IndexedDB 的月份照样读回
   ok(S.save(full) && box.jobs.length === 0 && JSON.stringify(box.data) === months, '存一次：没改的月份不写，IndexedDB 不动');
 });
 
-test('本机存储：其余的记录（v2）坏了，另存一份读不出来的副本；IndexedDB 里的月份不动', () => {
+test('本机存储：其余的记录（v2）坏了，另存一份读不出来的副本；之后重新建记录存下，IndexedDB 里的月份也留着不删', () => {
   const LS = globalThis.localStorage;
   const box = fakeStore();
   S.useStore(box);
-  moveIn(box, threeMonths());
+  const s = threeMonths();
+  moveIn(box, s);
+  Bb.addLog(s.baby, Bb.readLog('diaper', { date: '2026-10-12', time: '11:00', pee: true }, tAt('2026-10-12', '12:00')));
+  S.save(s);
+  box.fail();
   const months = JSON.stringify(box.data);
   const index = LS.getItem(MONTHS);
+  const pending = LS.getItem(PENDING);
+  ok(pending, '前提：新记的十月还在暂存里，没进 IndexedDB');
   LS.setItem(S.KEY2, '{坏了');
   S.useStore(box);
   eq(S.load(), null, '读不出来：当成没有记录');
-  eq([LS.getItem(`${S.KEY}:unreadable`), JSON.stringify(box.data), LS.getItem(MONTHS)], ['{坏了', months, index], '坏的那份另存了，月份和目录都没动');
-  // 之后重新建记录存一次时 IndexedDB 会被清掉，见审计问题表 B14，修好后在这里补上断言
-  LS.removeItem(`${S.KEY}:unreadable`);
+  eq([LS.getItem(`${S.KEY}:unreadable`), LS.getItem(`${MONTHS}:unreadable`), LS.getItem(`${PENDING}:unreadable`), JSON.stringify(box.data)],
+    ['{坏了', index, pending, months], '坏的那份、月份目录、暂存都另存了，IndexedDB 没动');
+  const fresh = threeMonths();
+  S.save(fresh);
+  const kept = Object.fromEntries(Object.entries(JSON.parse(months)).map(([m, v]) => [`unreadable:${m}`, v]));
+  eq(box.data, kept, '重新建了记录存一次：原来的月份改名留着，没有删');
+  const moving = S.migrate(() => fresh);
+  box.done();
+  ok(settle(moving), '新记录照常搬进 IndexedDB');
+  ok(Object.entries(kept).every(([k, v]) => box.data[k] === v) && keysOf(LS.getItem(MONTHS)).join() === '2026-08,2026-09,2026-10', '新记的同一个月不会盖掉留着的那份');
+  S.useStore(box);
+  eq(settle(S.complete(S.load())).baby.logs.length, 3, '再打开：只读新的月份，留着的那份不混进来');
+  S.clear();
+  ok(Object.keys(box.data).every((k) => k.startsWith('unreadable:')) && Object.keys(box.data).length === 3, '清空全部也不删留着的那份');
+  [`${S.KEY}:unreadable`, `${MONTHS}:unreadable`, `${PENDING}:unreadable`].forEach((k) => LS.removeItem(k));
 });
 
 test('本机存储：别的标签页改了才算变了；清除宝宝、清空全部时月份一起删；没有 IndexedDB 就一直用老办法', () => {

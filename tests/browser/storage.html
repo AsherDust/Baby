@@ -219,6 +219,24 @@ function seed() {
     for (let i = 0; i < 50 && left.length; i += 1) left = await idbKeys();
     log(!left.length, 'IndexedDB 里的也清掉', left.join());
 
+    // ---- 其余的记录（v2）坏了：重新建了记录存下，IndexedDB 里原来的月份改名留着，不删 ----
+    await close(tabA);
+    localStorage.setItem(KEY, JSON.stringify(seed()));
+    a = await open(tabA);
+    await wait(1600);
+    await pump(() => a.Baby.storage.inIndexedDB() && a.Baby.storage.writing() === 0);
+    const kept = await idbKeys();
+    await close(tabA);
+    localStorage.setItem(KEY2, '{坏了');
+    a = await open(tabA);
+    log(!a.Baby.app.state && localStorage.getItem(`${KEY}:unreadable`) === '{坏了' && localStorage.getItem(`${MONTHS}:unreadable`), 'v2 坏了：打开是空的，坏的那份和月份目录另存了');
+    a.Baby.storage.save(a.Baby.model.createState({ dueDate: '2027-03-01' }, TODAY));
+    let after = await idbKeys();
+    for (let i = 0; i < 50 && after.some((k) => !k.startsWith('unreadable:')); i += 1) after = await idbKeys();
+    log(kept.length > 0 && after.join() === kept.map((k) => `unreadable:${k}`).join(), '重新建了记录存下：原来的月份改名留着，没有删', `${kept.join()} → ${after.join()}`);
+    await close(tabA);
+    localStorage.clear();
+
     // ---- IndexedDB 读不出来：照样打开，提示重新打开；日常记录先不写进月份，也不让导出备份 ----
     await close(tabA);
     localStorage.setItem(KEY, JSON.stringify(seed()));
