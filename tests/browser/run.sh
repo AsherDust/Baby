@@ -64,11 +64,12 @@ for name in "$@"; do
   pass=$(grep -cE '^(<[^>]*>)?PASS ' "$out")
   fail=$(grep -cE '^(<[^>]*>)?FAIL ' "$out")
   crash=$(grep -E ':CONSOLE[^]]*\] "Uncaught' "$log" | sed -E 's/^[^"]*"(.*)", source: (.*)$/\1（\2）/' | awk '!seen[$0]++')
-  if grep -q '>DONE' "$out" && [ "$fail" -eq 0 ] && [ -z "$crash" ]; then
+  # 一项都没通过（例如测试脚本一开头就 return 了）也算没通过，不能当成全过
+  if grep -q '>DONE' "$out" && [ "$fail" -eq 0 ] && [ "$pass" -gt 0 ] && [ -z "$crash" ]; then
     echo "✓ ${name}：$pass 项通过$again"
   else
     status=1
-    echo "✗ ${name}：$pass 项通过，$fail 项失败$(grep -q '>DONE' "$out" || echo '，没跑完')$([ -z "$crash" ] || echo '，页面有没接住的报错')$again"
+    echo "✗ ${name}：$pass 项通过，$fail 项失败$(grep -q '>DONE' "$out" || echo '，没跑完')$([ "$pass" -gt 0 ] || echo '，一项都没通过')$([ -z "$crash" ] || echo '，页面有没接住的报错')$again"
     grep -E '^(<[^>]*>)?(FAIL |HLOG)' "$out" | sed 's/^<[^>]*>//; s/^/    /'
     [ -z "$crash" ] || echo "$crash" | sed 's/^/    报错：/'
     [ -z "$KEEP" ] || { cp "$out" "$KEEP/$slot.html"; cp "$log" "$KEEP/$slot.log"; }
