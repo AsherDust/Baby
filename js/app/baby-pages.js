@@ -167,6 +167,12 @@
       </article>`;
   }
 
+  /** 下一针什么时候：约好的日子；已经可以打的就说可以打了，不写已经过去的日子 */
+  function vaccineWhen(r) {
+    if (r.booked) return `约在 ${D.formatDate(r.booked, { weekday: true })}`;
+    return r.status === 'due' ? '已经可以打了' : `${D.formatDate(r.due)}起可以打`;
+  }
+
   function viewVaccines() {
     const b = kid();
     const rows = Bb.vaccineRows(b, BOOK, ui.today);
@@ -177,13 +183,14 @@
       groups[groups.length - 1].rows.push(r);
     }
     const done = rows.filter((r) => r.status === 'done');
-    const nextText = next
-      ? `下一针：<b>${next.name}第 ${next.dose} 剂</b> · ${next.booked ? `约在 ${D.formatDate(next.booked, { weekday: true })}` : `${D.formatDate(next.due)}起可以打`}`
-      : '国家免疫规划的疫苗都打完啦';
+    const late = rows.filter((r) => r.status === 'late');
+    let nextText = '国家免疫规划的疫苗都打完啦';
+    if (next) nextText = `下一针：<b>${next.name}第 ${next.dose} 剂</b> · ${vaccineWhen(next)}`;
+    else if (late.length) nextText = `有 ${late.length} 针过了建议的时间，问问接种门诊怎么补`;
     return `
       <div class="remind-strip">
         <p>${A.icon.syringe}<span>${nextText}</span></p>
-        ${next ? `<button type="button" class="pill pill-btn" data-action="vaccine-ics">${A.icon.calendarPlus}导入手机日历</button>` : ''}
+        ${next || late.length ? `<button type="button" class="pill pill-btn" data-action="vaccine-ics">${A.icon.calendarPlus}导入手机日历</button>` : ''}
       </div>
       <article class="card baby-vaccines" aria-label="国家免疫规划疫苗">
         ${done.length ? `

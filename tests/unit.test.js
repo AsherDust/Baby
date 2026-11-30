@@ -1809,6 +1809,12 @@ test('疫苗：按月龄算日子，到了可以打、两周内、过了建议�
   rows = Bb.vaccineRows(b, BOOKB, '2026-04-20');
   eq([row('bcg').status, Bb.nextVaccine(rows).id], ['done', 'dtap-1']);
   eq(Bb.vaccineReminders(rows, '2026-04-20').map((r) => r.id), ['ipv-1']);
+  eq(row('bcg').status, 'done');
+  Bb.setVaccine(b, 'bcg', { done: null });
+  rows = Bb.vaccineRows(b, BOOKB, '2026-04-20');
+  eq([row('bcg').status, Bb.nextVaccine(rows).id], ['late', 'dtap-1'], '过了建议时间的卡介苗另外提醒，不算「下一针」');
+  Bb.setVaccine(b, 'bcg', { done: '2026-01-16' });
+  rows = Bb.vaccineRows(b, BOOKB, '2026-04-20');
   Bb.setVaccine(b, 'ipv-1', { done: '2026-04-21', booked: null });
   eq(b.vaccines['ipv-1'], { done: '2026-04-21', booked: null });
   Bb.setVaccine(b, 'ipv-1', { done: null });
@@ -1837,6 +1843,7 @@ test('儿保体检：产后访视和 42 天检查按天算，之后按月龄到�
   Bb.setExam(b, 'd42', { booked: '2026-03-02' });
   rows = Bb.examRows(b, BOOKB, '2026-03-01');
   eq(Bb.examReminders(rows, '2026-03-01').map((r) => r.id), ['d42'], '明天约了');
+  eq(Bb.examReminders(Bb.examRows(b, BOOKB, '2026-04-15'), '2026-04-15').map((r) => r.id), ['m3'], '没约的：窗口开始那天提醒，和疫苗一样');
   const before = Bb.markPastExams(b, BOOKB, '2026-03-01');
   eq([b.exams.visit, b.exams.d42, before.visit], [{ done: '2026-01-18', booked: null }, { done: null, booked: '2026-03-02' }, undefined], '过了时间的记成做过了，约好的不动');
   Bb.setExam(b, 'd42', { done: '2026-03-02', booked: null });

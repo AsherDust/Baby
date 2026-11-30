@@ -694,9 +694,12 @@
     });
   }
 
-  /** 下一针：还没打的里面，约好的日子或最早可以打的日子最近的那针 */
+  /**
+   * 下一针：还没打、也没过建议时间的里面，约好的日子或最早可以打的日子最近的那针。
+   * 过了建议时间的另外提醒（和儿保体检的 nextExam 一样）
+   */
   function nextVaccine(rows) {
-    const open = rows.filter((r) => r.status !== 'done');
+    const open = rows.filter((r) => r.status !== 'done' && r.status !== 'late');
     return open.sort((a, b) => ((a.booked || a.due) < (b.booked || b.due) ? -1 : 1))[0] || null;
   }
 
@@ -748,10 +751,10 @@
     return open.sort((a, b) => ((a.booked || a.from) < (b.booked || b.from) ? -1 : 1))[0] || null;
   }
 
-  /** 今天、明天约了体检的 */
+  /** 今天、明天约了体检的，和今天刚好可以去的（和疫苗的 vaccineReminders 一样） */
   function examReminders(rows, today) {
     const tomorrow = D.addDays(today, 1);
-    return rows.filter((r) => r.status !== 'done' && (r.booked === today || r.booked === tomorrow));
+    return rows.filter((r) => r.status !== 'done' && (r.booked ? r.booked === today || r.booked === tomorrow : r.from === today));
   }
 
   /** 疫苗、体检有没有要宝宝页留意的：今天明天约了的、今天刚好可以打的、过了时间还没记的（底部「宝宝」的红点） */

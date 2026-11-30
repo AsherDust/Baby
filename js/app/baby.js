@@ -336,11 +336,11 @@
         <span class="banner-bee">${A.bee}</span>
         <div class="banner-list">
           ${exams.map((r) => {
-            const day = r.booked === ui.today ? '今天' : '明天';
+            const day = !r.booked || r.booked === ui.today ? '今天' : '明天';
             return `
               <div class="banner-item">
                 <div>
-                  <p class="banner-title">${day}体检：${r.name}</p>
+                  <p class="banner-title">${day}${r.booked ? '体检' : '起可以去'}：${r.name}</p>
                   <p class="banner-text">${r.where}${r.who === 'both' ? '' : '；带上儿童保健手册和预防接种证'}。</p>
                 </div>
                 ${day === '今天' ? `<button type="button" class="btn btn-sm" data-action="exam-done" data-id="${r.id}">做完了</button>` : ''}
