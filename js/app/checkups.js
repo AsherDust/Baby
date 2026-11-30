@@ -152,7 +152,7 @@
       `<button type="button" class="chip" data-action="toggle-done" data-id="${id}">${k === 'done' ? '撤销完成' : `${A.icon.check}完成`}</button>`,
       `<button type="button" class="chip" data-action="edit-checkup" data-id="${id}">${status.booked || k === 'done' ? '编辑' : '填日期'}</button>`,
     ];
-    if (k === 'today' || k === 'upcoming') {
+    if (k === 'today' || k === 'upcoming' || k === 'open') {
       actions.push(`<button type="button" class="chip chip-icon" data-action="export-ics-one" data-id="${id}" title="加到日历" aria-label="把「${esc(ck.title)}」加到日历">${A.icon.calendarPlus}</button>`);
     }
 

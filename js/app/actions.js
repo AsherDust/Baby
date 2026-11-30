@@ -538,8 +538,9 @@
     },
 
     'export-ics-one'(el) {
-      const row = M.scheduleRows(app.state, ui.today).find((r) => r.ck.id === el.dataset.id);
-      if (!row || row.status.diff < 0) return oops('先填好日期，再加到日历');
+      // 和整个日程导出的规则一样：还来得及去的才导出，建议日子过了、窗口还开着的放在今天
+      const row = M.calendarRows(app.state, ui.today).find((r) => r.ck.id === el.dataset.id);
+      if (!row) return oops('先填好日期，再加到日历');
       downloadCalendar([row], `产检-${row.ck.title}.ics`);
       toast('打开下载的文件就能加进日历');
     },

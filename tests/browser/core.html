@@ -129,6 +129,10 @@ iframe.onload = async () => {
     await nav('#/');
     log(/大排畸 B 超：窗口期还剩 3 天/.test($('.panel-today').textContent), '首屏提醒窗口期还剩 3 天');
     await nav('#/checkups');
+    const anomalyIcs = $('[data-action="export-ics-one"][data-id="anomaly"]');
+    if (anomalyIcs) anomalyIcs.click();
+    const oneIcs = anomalyIcs && downloads.includes('产检-大排畸 B 超.ics') ? textOf(blobs[blobs.length - 1]) : '';
+    log(/DTSTART;VALUE=DATE:20261012/.test(oneIcs), '窗口期还没约的产检也能单独加到日历，放在今天', `按钮 ${Boolean(anomalyIcs)} ${downloads.join()}`);
     const doneBtn = $('[data-action="toggle-done"][data-id="anomaly"]');
     doneBtn.focus();
     doneBtn.click();
