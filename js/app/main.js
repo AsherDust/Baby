@@ -235,8 +235,8 @@
     const ticket = ++reloads;
     const apply = (state) => {
       if (ticket !== reloads) return;
-      app.resetTransient();
-      app.state = state;
+      // 别的标签页已经存好了，这里只换上，不再存一次
+      app.replaceState(state, { save: false });
       if (!app.state) DIALOGS.forEach((d) => closeDialog(d));
       render();
     };

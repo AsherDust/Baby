@@ -136,6 +136,19 @@
     app.stopReading();
   }
 
+  /**
+   * 整份换掉记录都走这里：导入备份、合并家人的、云端拉下来的、别的标签页改了的。
+   * 先停掉撤销、计时和声音；要存的（save）存不下就退回原来的那份并返回 false，页面上显示的和存着的始终一样
+   */
+  function replaceState(next, { save = true } = {}) {
+    const before = app.state;
+    resetTransient();
+    app.state = next;
+    if (!save || persist()) return true;
+    app.state = before;
+    return false;
+  }
+
   let keepAsked = false;
   /** 有了记录就请浏览器别自动清理这里的数据；每次打开只问一次，多数浏览器不弹窗，自己决定给不给 */
   function askToKeep() {
@@ -253,7 +266,7 @@
   }
 
   Object.assign(app, {
-    toast, oops, say, cheer, checkForUpdate, persist, resetTransient, saveFile, download, downloadCalendar, readProfile, saveWeight, saveGlucose,
+    toast, oops, say, cheer, checkForUpdate, persist, resetTransient, replaceState, saveFile, download, downloadCalendar, readProfile, saveWeight, saveGlucose,
     checkNotifications
   });
 })();

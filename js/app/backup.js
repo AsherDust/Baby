@@ -75,9 +75,8 @@
         try {
           const next = S.parseBackup(text);
           if (app.state && !window.confirm('导入会覆盖现在的全部记录，确定吗？')) return;
-          app.resetTransient();
-          app.state = next;
-          persist();
+          // 存不下时 persist 已经提示过了，记录退回导入之前的
+          if (!app.replaceState(next)) return;
           if (settingsDialog.open) closeDialog(settingsDialog);
           render();
           toast('备份导入好了');
@@ -110,9 +109,9 @@
       if (!ui.mergePending) return;
       const r = Mg.merge(app.state, ui.mergePending);
       const before = app.state;
-      app.state = r.state;
+      // 存不下时 persist 已经提示过了，记录退回合并之前的，还可以再点一次
+      if (!app.replaceState(r.state)) return;
       ui.mergePending = null;
-      persist();
       closeDialog(sheetDialog);
       render();
       const what = [r.added ? `加了 ${r.added} 条` : '', r.updated ? `改了 ${r.updated} 条` : '', r.dropped ? `删了 ${r.dropped} 条` : ''].filter(Boolean).join('、');

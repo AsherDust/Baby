@@ -5,7 +5,7 @@
   // 本机只记仓库设置、Token 和由密码算出来的钥匙，不存密码；这些不进备份文件
   const { dates: D, model: M, storage: S, merge: Mg, sync: Sy, art: A, i18n: { t }, app } = globalThis.Baby;
   const {
-    sheetDialog, settingsDialog, esc, ui, hhmm, render, showDialog, dialogHead, closeDialog, formError, toast, oops, persist,
+    sheetDialog, settingsDialog, esc, ui, hhmm, render, showDialog, dialogHead, closeDialog, formError, toast, oops,
   } = app;
 
   const KEY = `${S.KEY}:cloud`;
@@ -330,23 +330,13 @@
     try {
       // 存不下就退回去：页面上显示的和存着的一样，下次同步再合一次
       if (!app.state) {
-        app.state = Sy.forThisDevice(remote, ui.today);
-        if (!persist()) {
-          app.state = null;
-          throw new CloudError('手机存储满了，云端的记录没存上', 'storage');
-        }
+        if (!app.replaceState(Sy.forThisDevice(remote, ui.today))) throw new CloudError('手机存储满了，云端的记录没存上', 'storage');
         render();
         return { restored: true };
       }
       const r = Mg.merge(app.state, remote, { converge: true });
       if (JSON.stringify(r.state) === JSON.stringify(M.normalize(JSON.parse(JSON.stringify(app.state))))) return null;
-      const before = app.state;
-      app.state = r.state;
-      app.resetTransient();
-      if (!persist()) {
-        app.state = before;
-        throw new CloudError('手机存储满了，云端的新记录没存上', 'storage');
-      }
+      if (!app.replaceState(r.state)) throw new CloudError('手机存储满了，云端的新记录没存上', 'storage');
       renderSoon();
       return r;
     } finally {
