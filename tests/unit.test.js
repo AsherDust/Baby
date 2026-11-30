@@ -582,6 +582,14 @@ test('血压：表单校验', () => {
   ok(/晚于今天/.test(zh(M.bpError(bp({ date: '2026-10-13' }), today))));
 });
 
+test('血压分级的边界：正好 140/90 算高，160/110 算很高，90/60 不算低', () => {
+  const lv = (sys, dia) => M.bpLevel({ sys, dia });
+  eq([lv(139, 89), lv(140, 70), lv(120, 90)], ['ok', 'high', 'high'], '高：收缩压 ≥140 或舒张压 ≥90');
+  eq([lv(159, 109), lv(160, 70), lv(120, 110)], ['high', 'severe', 'severe'], '很高：收缩压 ≥160 或舒张压 ≥110');
+  eq([lv(90, 60), lv(89, 70), lv(110, 59)], ['ok', 'low', 'low'], '低：收缩压 <90 或舒张压 <60，正好 90/60 不算');
+  eq([lv(165, 55), lv(85, 95)], ['severe', 'high'], '一高一低时按高的算');
+});
+
 test('血压：按日期时间排，分级，最近 7 天汇总', () => {
   const s = M.createState({ dueDate: DUE });
   const a = M.addBp(s, bp({ date: '2026-10-12', time: '20:00', sys: '142', dia: '88' }));
