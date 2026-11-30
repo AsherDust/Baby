@@ -104,6 +104,12 @@ test('产检模板：id 唯一、窗口合理、按孕周排序', () => {
   eq(targets, targets.slice().sort((a, b) => a - b), '没按孕周排');
 });
 
+test('产检提示里待产包的说法和首页一致：32 周起收拾，36 周前备齐', () => {
+  const bagTips = C.defaultCheckups().filter((c) => /待产包/.test(c.tip || ''));
+  ok(bagTips.length > 0, '有提到待产包的提示');
+  for (const c of bagTips) ok(!(c.target >= 36 * 7 && /收拾起来|开始收拾/.test(c.tip)), `${c.title}：36 周了还说「开始收拾」`);
+});
+
 test('产检模板每次返回新副本', () => {
   const a = C.defaultCheckups();
   a[0].items.push('改坏');
