@@ -194,7 +194,9 @@
     }
     broken = false;
     if (info.rebuild) {
-      const index = Object.fromEntries(missing.filter((m) => typeof got[m] === 'string').map((m) => [m, fp(got[m])]));
+      // 读的这会儿别的标签页可能已经写进了新的月份、重写了目录：以存储里现在的目录为底，补上读到的
+      const now = parsed(read(MONTHS), null);
+      const index = { ...(isMap(now) ? now : {}), ...Object.fromEntries(missing.filter((m) => typeof got[m] === 'string').map((m) => [m, fp(got[m])])) };
       try {
         localStorage.setItem(MONTHS, JSON.stringify(index));
       } catch (e) {

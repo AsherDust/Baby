@@ -3251,6 +3251,30 @@ test('本机存储：月份目录坏了或不见了，按 IndexedDB 里实际有
   }
 });
 
+test('本机存储：重建月份目录时，别的标签页刚写进去的月份不会被从目录里抹掉', () => {
+  const LS = globalThis.localStorage;
+  const box = fakeStore();
+  S.useStore(box);
+  moveIn(box, threeMonths());
+  LS.setItem(MONTHS, '{坏了');
+  S.useStore(box);
+  const st = S.load();
+  ok(S.isPartial(st), '前提：目录坏了，要重建');
+  // 这个标签页在 IndexedDB 里读月份的时候，别的标签页写进了十一月，并且重写了目录
+  const nov = JSON.stringify([{ id: 'di-other', type: 'diaper', start: tAt('2026-11-02', '09:00'), note: '', pee: true, poo: false, color: '' }]);
+  const read = box.read.bind(box);
+  box.read = (months) => {
+    box.data['2026-11'] = nov;
+    LS.setItem(MONTHS, JSON.stringify({ '2026-11': `${nov.length}:${globalThis.Baby.util.hash(nov)}` }));
+    return read(months);
+  };
+  settle(S.complete(st));
+  box.read = read;
+  eq(keysOf(LS.getItem(MONTHS)), ['2026-08', '2026-09', '2026-10', '2026-11'], '目录里有读到的三个月，也有别的标签页刚写的十一月');
+  S.useStore(box);
+  eq(settle(S.complete(S.load())).baby.logs.some((l) => l.id === 'di-other'), true, '再打开：十一月那条也读回来了');
+});
+
 test('本机存储：暂存坏了，已经写进 IndexedDB 的月份照样读回来，存的时候也不盖掉', () => {
   const LS = globalThis.localStorage;
   const box = fakeStore();
