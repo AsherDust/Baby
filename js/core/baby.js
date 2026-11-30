@@ -677,6 +677,37 @@
     return CURVES.map(([z, label]) => ({ label, points: days.map((d) => [d, valueAt(std, metric, sex, d, z)]) }));
   }
 
+  // ---------- 疫苗和儿保体检共用的 ----------
+  // 两种的每一行都有 status（done / late / due / soon / later）、booked（约的日子），
+  // 和最早可以去的日子：疫苗叫 due，体检叫 from（下面的 key）
+
+  // 离最早可以去的日子这么多天以内算「快到了」
+  const SOON_DAYS = 14;
+
+  /** 下一个：还没做、也没过时间的里面，约好的日子或最早可以去的日子最近的 */
+  function nextPlanned(rows, key) {
+    const open = rows.filter((r) => r.status !== 'done' && r.status !== 'late');
+    return open.sort((a, b) => ((a.booked || a[key]) < (b.booked || b[key]) ? -1 : 1))[0] || null;
+  }
+
+  /** 今天、明天约了的，和没约、今天刚好可以去的 */
+  function plannedReminders(rows, today, key) {
+    const tomorrow = D.addDays(today, 1);
+    return rows.filter((r) => r.status !== 'done' && (r.booked ? r.booked === today || r.booked === tomorrow : r[key] === today));
+  }
+
+  /** 记下做完、约好的日子；两样都空了就整条去掉 */
+  function setPlanned(map, id, patch) {
+    const rec = { done: null, booked: null, ...(map[id] || {}), ...patch };
+    if (rec.done || rec.booked) map[id] = rec;
+    else delete map[id];
+  }
+
+  /** 要导出到日历的行：约的日子还没过就按约的；否则去掉约的日子，最早可以去的日子已经过了的放今天 */
+  function planned(rows, today, key, keep) {
+    return rows.filter(keep).map((r) => (r.booked && r.booked >= today ? r : { ...r, booked: null, [key]: r[key] < today ? today : r[key] }));
+  }
+
   // ---------- 疫苗 ----------
 
   /** 每一针：最早可以打的日子、建议打完的日子，状态 done / late（过了建议时间）/ due（可以打了）/ soon（两周内）/ later */
@@ -689,31 +720,27 @@
       if (rec.done) status = 'done';
       else if (deadline && today >= deadline) status = 'late';
       else if (today >= due) status = 'due';
-      else if (D.diffDays(today, due) <= 14) status = 'soon';
+      else if (D.diffDays(today, due) <= SOON_DAYS) status = 'soon';
       return { id, name, dose, from, by, note, due, deadline, done: rec.done || null, booked: rec.booked || null, status, when: monthsText(from) };
     });
   }
 
   /**
    * 下一针：还没打、也没过建议时间的里面，约好的日子或最早可以打的日子最近的那针。
-   * 过了建议时间的另外提醒（和儿保体检的 nextExam 一样）
+   * 过了建议时间的另外提醒（和儿保体检一样）
    */
-  function nextVaccine(rows) {
-    const open = rows.filter((r) => r.status !== 'done' && r.status !== 'late');
-    return open.sort((a, b) => ((a.booked || a.due) < (b.booked || b.due) ? -1 : 1))[0] || null;
-  }
+  const nextVaccine = (rows) => nextPlanned(rows, 'due');
 
   /** 今天、明天约了的，和今天刚好可以打的 */
-  function vaccineReminders(rows, today) {
-    const tomorrow = D.addDays(today, 1);
-    return rows.filter((r) => r.status !== 'done' && (r.booked ? r.booked === today || r.booked === tomorrow : r.due === today));
-  }
+  const vaccineReminders = (rows, today) => plannedReminders(rows, today, 'due');
 
-  function setVaccine(b, id, patch) {
-    const rec = { done: null, booked: null, ...(b.vaccines[id] || {}), ...patch };
-    if (rec.done || rec.booked) b.vaccines[id] = rec;
-    else delete b.vaccines[id];
-  }
+  const setVaccine = (b, id, patch) => setPlanned(b.vaccines, id, patch);
+
+  /**
+   * 导出到日历的疫苗：还没打的都导出，过了建议时间的还要补打，也导出（体检过了窗口就不导出了）；
+   * 没约、或者约的日子已经过了的，放在可以打的那天，那天已经过了就放今天
+   */
+  const calendarVaccines = (b, book, today) => planned(vaccineRows(b, book, today), today, 'due', (r) => r.status !== 'done');
 
   function addExtraVaccine(b, f) {
     const v = { id: newId('xv'), name: text(f.name, 20), date: f.date, done: f.done === true };
@@ -737,7 +764,7 @@
       if (rec.done) status = 'done';
       else if (today > to) status = 'late';
       else if (today >= from) status = 'due';
-      else if (D.diffDays(today, from) <= 14) status = 'soon';
+      else if (D.diffDays(today, from) <= SOON_DAYS) status = 'soon';
       return {
         id: e.id, name: e.name, who: e.who || 'baby', where: e.where || book.examWhere, items: e.items, watch: e.watch || [], note: e.note || '',
         from, to, done: rec.done || null, booked: rec.booked || null, status,
@@ -746,16 +773,13 @@
   }
 
   /** 下一次：还没做、也没过时间的里面，约好的日子或者窗口开始那天最近的 */
-  function nextExam(rows) {
-    const open = rows.filter((r) => r.status !== 'done' && r.status !== 'late');
-    return open.sort((a, b) => ((a.booked || a.from) < (b.booked || b.from) ? -1 : 1))[0] || null;
-  }
+  const nextExam = (rows) => nextPlanned(rows, 'from');
 
-  /** 今天、明天约了体检的，和今天刚好可以去的（和疫苗的 vaccineReminders 一样） */
-  function examReminders(rows, today) {
-    const tomorrow = D.addDays(today, 1);
-    return rows.filter((r) => r.status !== 'done' && (r.booked ? r.booked === today || r.booked === tomorrow : r.from === today));
-  }
+  /** 今天、明天约了体检的，和今天刚好可以去的 */
+  const examReminders = (rows, today) => plannedReminders(rows, today, 'from');
+
+  /** 导出到日历的体检：还没做、窗口还没过的；没约、或者约的日子已经过了的，放在窗口开始那天，那天已经过了就放今天 */
+  const calendarExams = (b, book, today) => planned(examRows(b, book, today), today, 'from', (r) => r.status !== 'done' && r.status !== 'late');
 
   /** 疫苗、体检有没有要宝宝页留意的：今天明天约了的、今天刚好可以打的、过了时间还没记的（底部「宝宝」的红点） */
   function needsAttention(b, book, today) {
@@ -765,11 +789,7 @@
       || vaccines.some((r) => r.status === 'late') || exams.some((r) => r.status === 'late');
   }
 
-  function setExam(b, id, patch) {
-    const rec = { done: null, booked: null, ...(b.exams[id] || {}), ...patch };
-    if (rec.done || rec.booked) b.exams[id] = rec;
-    else delete b.exams[id];
-  }
+  const setExam = (b, id, patch) => setPlanned(b.exams, id, patch);
 
   /** 过了时间没记的，一起记成做过了（日子按约的那天，没约就按窗口开始那天）；返回改之前的样子，撤销用 */
   function markPastExams(b, book, today) {
@@ -795,7 +815,7 @@
       if (done) status = 'done';
       else if (wait.length) status = 'waiting';
       else if (by && today > by) status = 'late';
-      else if (by && D.diffDays(today, by) <= 14) status = 'soon';
+      else if (by && D.diffDays(today, by) <= SOON_DAYS) status = 'soon';
       return { ...p, done, wait, by, status };
     });
   }
@@ -991,11 +1011,13 @@
     vaccineRows,
     nextVaccine,
     vaccineReminders,
+    calendarVaccines,
     setVaccine,
     addExtraVaccine,
     examRows,
     nextExam,
     examReminders,
+    calendarExams,
     needsAttention,
     setExam,
     markPastExams,

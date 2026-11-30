@@ -1879,6 +1879,24 @@ test('儿保体检：产后访视和 42 天检查按天算，之后按月龄到�
   eq(b.exams.d42, undefined);
 });
 
+test('导出到日历的疫苗和体检：约的日子没过按约的，过了或没约的放在可以去的那天，那天过了放今天', () => {
+  const b = newborn('2026-01-15');
+  const today = '2026-04-20';
+  Bb.setVaccine(b, 'hepb-1', { done: '2026-01-15' });
+  Bb.setVaccine(b, 'ipv-1', { booked: '2026-04-22' });
+  Bb.setVaccine(b, 'hepb-2', { booked: '2026-04-01' });
+  const vx = Bb.calendarVaccines(b, BOOKB, today);
+  const v = (id) => vx.find((r) => r.id === id);
+  ok(!v('hepb-1'), '打完的不导出');
+  eq([v('ipv-1').booked, v('hepb-2').booked, v('hepb-2').due], ['2026-04-22', null, today], '约的日子没过按约的；约的日子过了：放今天');
+  eq([v('bcg').status, v('bcg').due], ['late', today], '过了建议时间的疫苗还要补打：照样导出，放今天');
+  ok(vx.every((r) => r.booked ? r.booked >= today : r.due >= today), '没有已经过去的日子');
+  const ex = Bb.calendarExams(b, BOOKB, today);
+  const e = (id) => ex.find((r) => r.id === id);
+  ok(!e('visit') && !e('d42'), '过了窗口的体检不导出');
+  eq([e('m3').from, e('m6').from], [today, '2026-07-15'], '窗口开着没约的放今天，还没到的按窗口开始那天');
+});
+
 test('底部「宝宝」的红点：过了时间的体检和过了时间的疫苗一样算', () => {
   const b = newborn('2026-01-15');
   const allDone = (today) => BOOKB.vaccines.forEach((v) => {

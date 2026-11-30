@@ -156,6 +156,74 @@
     showDialog(sheetDialog);
   }
 
+  // ---------- 疫苗和儿保体检：约、做完、导出日历都是一个样子，只有说法和存在哪不同 ----------
+
+  const examName = (id) => (BOOK.exams.find((e) => e.id === id) || {}).name || '体检';
+  const PLANS = {
+    vaccine: {
+      map: (b) => b.vaccines,
+      set: Bb.setVaccine,
+      doneFuture: '打完的日子不能晚于今天',
+      doneSay: () => say('vaccine'),
+      calendarRows: Bb.calendarVaccines,
+      event: Cal.vaccineEvent,
+      calendarName: '疫苗接种',
+      none: '没有要提醒的疫苗了',
+      exported: (n) => `导出了 ${n} 针`,
+    },
+    exam: {
+      map: (b) => b.exams,
+      set: Bb.setExam,
+      doneFuture: '做完的日子不能晚于今天',
+      doneSay: (id) => say('exam', { name: examName(id) }),
+      calendarRows: Bb.calendarExams,
+      event: Cal.examEvent,
+      calendarName: '儿保体检',
+      none: '没有要提醒的体检了',
+      exported: (n) => `导出了 ${n} 次体检`,
+    },
+  };
+
+  /** 改之前的样子，撤销时放回去 */
+  function keepPlan(b, plan, id) {
+    const map = plan.map(b);
+    const before = map[id] ? { ...map[id] } : null;
+    return () => {
+      if (before) map[id] = before;
+      else delete map[id];
+    };
+  }
+
+  function savePlanForm(form, plan) {
+    const b = kid();
+    const booked = form.elements.booked.value;
+    const done = form.elements.done.value;
+    if (done && (!D.isISODate(done) || done > ui.today)) return formError(form, plan.doneFuture);
+    if (booked && !D.isISODate(booked)) return formError(form, '约的日子格式不对，重新选一下');
+    const id = form.dataset.id;
+    const undo = keepPlan(b, plan, id);
+    plan.set(b, id, { booked: booked || null, done: done || null });
+    closeDialog(sheetDialog);
+    return saved(done ? plan.doneSay(id) : booked ? `约好了，${D.formatDate(booked, { weekday: true })}` : say('saved'), undo);
+  }
+
+  function markPlanDone(el, plan) {
+    const b = kid();
+    const id = el.dataset.id;
+    const undo = keepPlan(b, plan, id);
+    cheer(el);
+    plan.set(b, id, { done: ui.today });
+    saved(plan.doneSay(id), undo);
+  }
+
+  function exportPlan(plan) {
+    const b = kid();
+    const rows = plan.calendarRows(b, BOOK, ui.today);
+    if (!rows.length) return oops(plan.none);
+    download(Cal.build(rows.map((r) => plan.event(r, b.name)), new Date(), plan.calendarName), `${plan.calendarName}.ics`, 'text/calendar;charset=utf-8');
+    return toast(`${plan.exported(rows.length)}，打开下载的文件就能加进日历`);
+  }
+
   const babyCareForms = {
     'baby-growth'(form) {
       const b = kid();
@@ -198,19 +266,7 @@
     },
 
     vaccine(form) {
-      const b = kid();
-      const booked = form.elements.booked.value;
-      const done = form.elements.done.value;
-      if (done && (!D.isISODate(done) || done > ui.today)) return formError(form, '打完的日子不能晚于今天');
-      if (booked && !D.isISODate(booked)) return formError(form, '约的日子格式不对，重新选一下');
-      const id = form.dataset.id;
-      const before = b.vaccines[id] ? { ...b.vaccines[id] } : null;
-      Bb.setVaccine(b, id, { booked: booked || null, done: done || null });
-      closeDialog(sheetDialog);
-      saved(done ? say('vaccine') : booked ? `约好了，${D.formatDate(booked, { weekday: true })}` : say('saved'), () => {
-        if (before) b.vaccines[id] = before;
-        else delete b.vaccines[id];
-      });
+      savePlanForm(form, PLANS.vaccine);
     },
 
     'food-feel'(form) {
@@ -247,20 +303,7 @@
     },
 
     exam(form) {
-      const b = kid();
-      const booked = form.elements.booked.value;
-      const done = form.elements.done.value;
-      if (done && (!D.isISODate(done) || done > ui.today)) return formError(form, '做完的日子不能晚于今天');
-      if (booked && !D.isISODate(booked)) return formError(form, '约的日子格式不对，重新选一下');
-      const id = form.dataset.id;
-      const before = b.exams[id] ? { ...b.exams[id] } : null;
-      const name = (BOOK.exams.find((e) => e.id === id) || {}).name || '体检';
-      Bb.setExam(b, id, { booked: booked || null, done: done || null });
-      closeDialog(sheetDialog);
-      saved(done ? say('exam', { name }) : booked ? `约好了，${D.formatDate(booked, { weekday: true })}` : say('saved'), () => {
-        if (before) b.exams[id] = before;
-        else delete b.exams[id];
-      });
+      savePlanForm(form, PLANS.exam);
     },
 
     'extra-vaccine'(form) {
@@ -312,15 +355,7 @@
     },
 
     'vaccine-done'(el) {
-      const b = kid();
-      const id = el.dataset.id;
-      const before = b.vaccines[id] ? { ...b.vaccines[id] } : null;
-      cheer(el);
-      Bb.setVaccine(b, id, { done: ui.today });
-      saved(say('vaccine'), () => {
-        if (before) b.vaccines[id] = before;
-        else delete b.vaccines[id];
-      });
+      markPlanDone(el, PLANS.vaccine);
     },
 
     'vaccine-open'(el) {
@@ -328,13 +363,7 @@
     },
 
     'vaccine-ics'() {
-      const b = kid();
-      // 已经可以打、还没约的，提醒放在今天；过了建议时间的疫苗还要补打，照样导出（体检、产检过了窗口就不导出了）
-      const rows = Bb.vaccineRows(b, BOOK, ui.today).filter((r) => r.status !== 'done')
-        .map((r) => (r.booked && r.booked >= ui.today ? r : { ...r, booked: null, due: r.due < ui.today ? ui.today : r.due }));
-      if (!rows.length) return oops('没有要提醒的疫苗了');
-      download(Cal.build(rows.map((r) => Cal.vaccineEvent(r, b.name)), new Date(), '疫苗接种'), '疫苗接种.ics', 'text/calendar;charset=utf-8');
-      toast(`导出了 ${rows.length} 针，打开下载的文件就能加进日历`);
+      exportPlan(PLANS.vaccine);
     },
 
     'paper-toggle'(el) {
@@ -351,16 +380,7 @@
     },
 
     'exam-done'(el) {
-      const b = kid();
-      const id = el.dataset.id;
-      const before = b.exams[id] ? { ...b.exams[id] } : null;
-      const name = (BOOK.exams.find((e) => e.id === id) || {}).name || '体检';
-      cheer(el);
-      Bb.setExam(b, id, { done: ui.today });
-      saved(say('exam', { name }), () => {
-        if (before) b.exams[id] = before;
-        else delete b.exams[id];
-      });
+      markPlanDone(el, PLANS.exam);
     },
 
     'exam-open'(el) {
@@ -374,13 +394,7 @@
     },
 
     'exam-ics'() {
-      const b = kid();
-      // 已经可以去、还没约的，提醒放在今天
-      const rows = Bb.examRows(b, BOOK, ui.today).filter((r) => r.status !== 'done' && r.status !== 'late')
-        .map((r) => (r.booked && r.booked >= ui.today ? r : { ...r, booked: null, from: r.from < ui.today ? ui.today : r.from }));
-      if (!rows.length) return oops('没有要提醒的体检了');
-      download(Cal.build(rows.map((r) => Cal.examEvent(r, b.name)), new Date(), '儿保体检'), '儿保体检.ics', 'text/calendar;charset=utf-8');
-      toast(`导出了 ${rows.length} 次体检，打开下载的文件就能加进日历`);
+      exportPlan(PLANS.exam);
     },
 
     'extra-vaccine-done'(el) {
