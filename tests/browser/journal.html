@@ -236,6 +236,13 @@ iframe.onload = async () => {
 
     // ---- 心情月历 ----
     const cal = () => $('.mcal');
+    const viewport = $('.mcal-viewport');
+    viewport.style.overflow = 'hidden'; // 模拟没有 overflow-clip-margin 的裁切行为
+    const outer = viewport.getBoundingClientRect();
+    const grid = $('.mcal-grid').getBoundingClientRect();
+    log([grid.top - outer.top, grid.left - outer.left, outer.right - grid.right, outer.bottom - grid.bottom].every((gap) => gap >= 8),
+      '月历四边给日期高亮和角标留出完整空间');
+    viewport.style.overflow = '';
     const cell = (date) => $(`.mcal-cell[data-date="${date}"]`);
     const title = () => cal().querySelector('.day-title').textContent.replace(/\s+/g, ' ');
     const statsToggle = () => $('.mcal [data-action="mood-stats"]');

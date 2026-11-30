@@ -37,7 +37,8 @@
 }
 .mcal-nav { margin-bottom: 12px; }
 .mcal .day-title small b { margin: 0 2px; font-family: var(--num); font-size: 15px; color: var(--honey-deep); }
-.mcal-viewport { overflow: clip; overflow-clip-margin: 5px; }
+/* 给四边的高亮、焦点描边和角标留出空间，负外边距保持网格位置。 */
+.mcal-viewport { overflow: hidden; overflow: clip; margin: -9px; padding: 9px; }
 .mcal { user-select: none; }
 .mcal.is-dragging, .mcal.is-dragging * { cursor: grabbing; }
 .mcal-grid, .mood-stage-counts tr { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }

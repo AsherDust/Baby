@@ -58,6 +58,9 @@
 .med-axis button:disabled { background: transparent; color: var(--ink-3); cursor: default; }
 .med-axis button.is-future { border: 1px dashed var(--line-strong); }
 .med-axis button[aria-pressed="true"] { background: var(--honey); color: #3D2A14; font-weight: 600; }
+@media (prefers-color-scheme: dark) {
+  .med-axis button:not(:disabled, [aria-pressed="true"]) { background: #574937; }
+}
 .med-list { margin: 0; padding: 0; list-style: none; }
 .med { padding: 12px 2px 14px; border-top: 1px dashed var(--line); }
 .med-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
