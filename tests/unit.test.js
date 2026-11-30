@@ -3154,6 +3154,37 @@ test('本机存储：月份目录坏了或不见了，按 IndexedDB 里实际有
   }
 });
 
+test('本机存储：暂存坏了，已经写进 IndexedDB 的月份照样读回来，存的时候也不盖掉', () => {
+  const LS = globalThis.localStorage;
+  const box = fakeStore();
+  S.useStore(box);
+  moveIn(box, threeMonths());
+  const months = JSON.stringify(box.data);
+  LS.setItem(PENDING, '{坏了');
+  S.useStore(box);
+  const st = S.load();
+  ok(S.isPartial(st), '暂存坏了：当成没有暂存，月份照常去 IndexedDB 取');
+  const full = settle(S.complete(st));
+  eq([full.baby.logs.length, S.isBroken(), S.lostMonths()], [3, false, []], '三个月的记录都读回来了');
+  M.upsertWeight(full, '2026-10-12', 57);
+  ok(S.save(full) && box.jobs.length === 0 && JSON.stringify(box.data) === months, '存一次：没改的月份不写，IndexedDB 不动');
+});
+
+test('本机存储：其余的记录（v2）坏了，另存一份读不出来的副本；IndexedDB 里的月份不动', () => {
+  const LS = globalThis.localStorage;
+  const box = fakeStore();
+  S.useStore(box);
+  moveIn(box, threeMonths());
+  const months = JSON.stringify(box.data);
+  const index = LS.getItem(MONTHS);
+  LS.setItem(S.KEY2, '{坏了');
+  S.useStore(box);
+  eq(S.load(), null, '读不出来：当成没有记录');
+  eq([LS.getItem(`${S.KEY}:unreadable`), JSON.stringify(box.data), LS.getItem(MONTHS)], ['{坏了', months, index], '坏的那份另存了，月份和目录都没动');
+  // 之后重新建记录存一次时 IndexedDB 会被清掉，见审计问题表 B14，修好后在这里补上断言
+  LS.removeItem(`${S.KEY}:unreadable`);
+});
+
 test('本机存储：别的标签页改了才算变了；清除宝宝、清空全部时月份一起删；没有 IndexedDB 就一直用老办法', () => {
   const LS = globalThis.localStorage;
   const box = fakeStore();
