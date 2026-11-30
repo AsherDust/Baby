@@ -2088,6 +2088,18 @@ test('体温：按部位分正常、低热、中等、高热，偏低单独提�
   eq([Bb.isFever('low'), Bb.isFever('normal'), Bb.isFever('cool')], [true, false, false]);
 });
 
+test('体温分级的边界：腋下 37.5 起低热，38.1 起中等，39.1 起高热；额温同腋下；新生儿到第 28 天前', () => {
+  const lv = (site, days) => (v) => Bb.tempLevel(BOOKB, v, site, days);
+  eq([37.4, 37.5, 38.0, 38.1, 39.0, 39.1].map(lv('armpit')), ['normal', 'low', 'low', 'mid', 'mid', 'high'], '腋下');
+  eq([37.9, 38.0, 38.5, 38.6, 39.5, 39.6].map(lv('ear')), ['normal', 'low', 'low', 'mid', 'mid', 'high'], '耳温整体高 0.5℃');
+  eq([37.4, 37.5, 38.1, 39.1].map(lv('forehead')), [37.4, 37.5, 38.1, 39.1].map(lv('armpit')), '额温和腋下一样');
+  eq([37.5, 39.1].map(lv('nose')), ['low', 'high'], '不认识的部位按腋下算');
+  eq([36.0, 35.9].map(lv('armpit')), ['normal', 'cool'], '不知道多大时：低于 36℃ 才算偏低');
+  eq([36.4, 36.5].map(lv('armpit', 27)), ['cool', 'normal'], '第 27 天还是新生儿：低于 36.5℃ 偏低');
+  eq([36.4, 35.9].map(lv('armpit', 28)), ['normal', 'cool'], '第 28 天起按大宝宝算');
+  eq(BOOKB.newbornDays, 28);
+});
+
 test('辅食：按月龄分阶段；推荐一次只加一样新食材，刚加过的 3 天里不加，刚开始先补铁', () => {
   eq([5, 6, 8, 11, 15, 30].map((m) => (Bb.foodStage(BOOKB, m) || {}).name || null), [null, '6 个月', '7～9 个月', '10～12 个月', '1～2 岁', '1～2 岁']);
   const b = newborn('2026-04-01');
