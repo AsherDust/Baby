@@ -391,18 +391,25 @@ const sinceCalls = () => {
     // ---- Token 失效：自动同步先停下，手动同步才再试 ----
     const syncBtn = () => d.querySelector('.settings-cloud [data-action="cloud-sync"]');
     repo.authOk = false;
-    w.Baby.app.cloud.syncNow('poll');
-    await until(() => status() === 'error');
-    log(/Token 不对/.test(text('.settings-cloud .cloud-state')), 'Token 失效时写明原因', text('.settings-cloud .cloud-state'));
+    const unauthorized = await w.Baby.app.cloud.syncNow('poll');
+    log(unauthorized.error?.code === 401 && /Token 不对/.test(text('.settings-cloud .cloud-state')),
+      'Token 失效（401）时写明原因', text('.settings-cloud .cloud-state'));
     calls = sinceCalls();
     w.Baby.model.upsertWeight(w.Baby.app.state, TODAY, 56.6);
     w.Baby.app.persist();
     await wait(500);
     log(!calls().length && status() === 'error', 'Token 失效以后先不自动同步，出错的原因还在', JSON.stringify(calls().map((c) => c.path)));
     repo.authOk = true;
+    await w.Baby.app.cloud.syncNow('poll');
+    log(!calls().length && status() === 'error', 'GitHub 恢复接受 Token 后，仍等用户手动重试');
     syncBtn().click();
     await until(() => status() === 'idle');
     log(status() === 'idle' && calls().some((c) => c.method === 'PATCH'), 'Token 好了以后手动同步，又能同步了');
+    calls = sinceCalls();
+    w.Baby.model.upsertWeight(w.Baby.app.state, TODAY, 56.65);
+    w.Baby.app.persist();
+    log(await until(() => status() === 'idle' && calls().some((c) => c.method === 'PATCH')),
+      '401 后一次手动同步成功，新改动会自动上传');
 
     // ---- 请求一直不回：过一会儿算超时 ----
     repo.hang = true;
@@ -467,19 +474,46 @@ const sinceCalls = () => {
     calls = sinceCalls();
     await sync('poll');
     log(/没有这个仓库的写入权限/.test(said(res)) && !calls().length, '没有写入权限（403）：说明原因，自动同步先停下', said(res));
-    failWith(429, 'API rate limit exceeded for user');
+    repo.respond = null;
     res = await sync();
-    calls = sinceCalls();
-    await sync('poll');
-    log(/请求太多了/.test(said(res)) && !calls().length, '请求太多（429）：自动同步歇一会儿', said(res));
+    log(res.ok, '权限恢复后手动同步，解除权限错误造成的暂停', said(res));
+
+    const realNow = w.Date.now;
+    const pause = 10 * 60 * 1000;
+    let now = realNow() - pause;
+    w.Date.now = () => now;
+    try {
+      failWith(429, 'API rate limit exceeded for user');
+      res = await sync();
+      log(res.error?.code === 'rate' && /请求太多了/.test(said(res)), '请求太多（429）时提示稍后再试', said(res));
+      repo.respond = null;
+      const beforePause = repo.head();
+      calls = sinceCalls();
+      w.Baby.model.upsertWeight(w.Baby.app.state, TODAY, 56.85);
+      w.Baby.app.persist();
+      now += pause - 1;
+      await sync('poll');
+      log(!calls().length && repo.head() === beforePause && status() === 'error', '限流后离 10 分钟还差 1 毫秒，自动同步仍暂停');
+      now += 1;
+      const resumed = await sync('poll');
+      log(resumed.ok && status() === 'idle' && calls().some((c) => c.method === 'PATCH') && cloud().head === repo.head(),
+        '限流满 10 分钟后，下次自动同步上传暂停期间的改动');
+    } finally {
+      w.Date.now = realNow;
+    }
     failWith(403, 'API rate limit exceeded for user ID 1');
     res = await sync();
     log(/请求太多了/.test(said(res)), 'GitHub 用 403 说请求太多：也按请求太多算', said(res));
     repo.respond = null;
-    res = await sync();
     calls = sinceCalls();
     await sync('poll');
-    log(res.ok && calls().length > 0, '手动同步好了以后，自动同步接着来');
+    log(!calls().length && status() === 'error', '限流暂停期间自动同步不发请求');
+    syncBtn().click();
+    log(await until(() => status() === 'idle' && /同步好了/.test(toastText())) && calls().some((c) => c.path === REF),
+      '限流暂停期间点「立即同步」仍可手动请求并恢复');
+    calls = sinceCalls();
+    res = await sync('poll');
+    log(res.ok && calls().some((c) => c.path === REF), '手动同步好了以后，自动同步接着来');
 
     // ---- 云端的文件被换了密码、或者坏了 ----
     const goodMain = remote('main.json');
