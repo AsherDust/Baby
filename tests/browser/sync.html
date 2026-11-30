@@ -13,6 +13,7 @@ const log = (ok, name, extra = '') => {
 const TODAY = '2026-10-12';
 const KEY = 'honey-pot:v1';
 const CLOUD = `${KEY}:cloud`;
+const PENDING = `${Baby.storage.KEY2}:pending`;
 const TOKEN = 'github_pat_good';
 const PASSWORD = '蜜罐honey2026!';
 const iframe = document.createElement('iframe');
@@ -153,7 +154,7 @@ function bind() {
   Object.assign(w.Baby.app.cloud.settings, { iter: 1000, debounce: 200, maxWait: 1000, timeout: 300 });
 }
 // 换手机：先把页面关掉再动本地存储，免得旧页面收到 storage 事件；snap 是那台手机存着的东西
-const open = async (scene, snap = null) => {
+const open = async (scene, snap = null, { useIndexedDB = false } = {}) => {
   await new Promise((r) => { iframe.onload = r; iframe.src = 'about:blank'; });
   localStorage.clear();
   if (snap) Object.entries(snap).forEach(([k, v]) => { if (v != null) localStorage.setItem(k, v); });
@@ -168,7 +169,7 @@ const open = async (scene, snap = null) => {
       }
       r();
     };
-    iframe.src = `../../index.html?noidb&today=${TODAY}&n=${Math.random()}`;
+    iframe.src = `../../index.html?${useIndexedDB ? '' : 'noidb&'}today=${TODAY}&n=${Math.random()}`;
   });
 };
 const $ = (s) => d.querySelector(s);
@@ -183,6 +184,33 @@ const until = async (cond) => {
   }
   return Boolean(cond());
 };
+// 用真实的写事务挡住另一个标签页的读取，直到测试已经检查过只读到暂存的状态。
+async function holdMonthReads(month) {
+  const request = indexedDB.open(Baby.storage.APP, 1);
+  const locked = new Promise((resolve, reject) => {
+    request.onerror = () => reject(request.error);
+    request.onsuccess = () => {
+      const db = request.result;
+      const tx = db.transaction('months', 'readwrite');
+      const store = tx.objectStore('months');
+      let held = true;
+      const release = () => { held = false; };
+      const readAgain = () => { if (held) store.get(month).onsuccess = readAgain; };
+      store.get(month).onsuccess = () => {
+        readAgain();
+        resolve(release);
+      };
+      tx.oncomplete = () => db.close();
+      tx.onabort = () => { db.close(); reject(tx.error); };
+    };
+  });
+  let release;
+  let error;
+  locked.then((unlock) => { release = unlock; }, (failure) => { error = failure; });
+  if (!await until(() => release || error)) throw new Error('没拿到 IndexedDB 写事务');
+  if (error) throw error;
+  return release;
+}
 const state = () => JSON.parse(localStorage.getItem(KEY));
 const cloud = () => JSON.parse(localStorage.getItem(CLOUD));
 const status = () => w.Baby.app.cloud.status.state;
@@ -632,6 +660,52 @@ const sinceCalls = () => {
     await w.Baby.app.cloud.syncNow('manual');
     await until(() => /预产期不一样/.test(toastText()));
     log(/两边的预产期不一样，用的是对方后来改的/.test(toastText()) && w.Baby.app.state.profile.dueDate === '2026-08-10', '云端的预产期和这台不一样：提示条里说一声', toastText());
+
+    // ---- 只读到暂存的月份时拦住同步，等 IndexedDB 补齐后再拉、合并、推 ----
+    const { app, baby, storage } = w.Baby;
+    const addDiaper = (s, date, time) => baby.addLog(s.baby,
+      baby.readLog('diaper', { date, time, pee: true }, baby.msAt(TODAY, '12:00')));
+    const october = 'logs-2026-10.json';
+    const otherPhone = JSON.parse(JSON.stringify(app.state));
+    const remoteLog = addDiaper(otherPhone, TODAY, '10:15');
+    await repo.commitOther(`honey-pot/${october}`, await sealAs(october, w.Baby.sync.split(otherPhone)[october]));
+    const otherHead = repo.head();
+
+    const localSep = addDiaper(app.state, '2026-09-21', '10:00');
+    let migrated;
+    storage.migrate(() => app.state).then((ok) => { migrated = ok; });
+    log(await until(() => migrated !== undefined) && migrated && storage.inIndexedDB(), '同步测试把本机两个月的日常记录搬进 IndexedDB');
+    const staged = JSON.parse(JSON.stringify(app.state));
+    const localOct = addDiaper(staged, TODAY, '10:30');
+    const snap = { ...snapshot(), [PENDING]: JSON.stringify({ '2026-10': staged.baby.logs.filter((l) => new Date(l.start).toISOString().startsWith('2026-10')) }) };
+
+    const release = await holdMonthReads('2026-09');
+    calls = sinceCalls();
+    try {
+      await open(null, snap, { useIndexedDB: true });
+      const { storage: disk, app: opening } = w.Baby;
+      const has = (log) => opening.state.baby.logs.some((x) => x.id === log.id);
+      log(disk.isPartial(opening.state) && !opening.started && has(localOct) && !has(localSep),
+        '真正的 IndexedDB 还没读完：只读到十月的暂存，九月尚未载入');
+      const blocked = await opening.cloud.syncNow('manual');
+      log(!blocked.ok && !blocked.error && !calls().length && repo.head() === otherHead,
+        '月份没读全时手动同步也不会请求 GitHub 或改变云端');
+    } finally {
+      release();
+    }
+
+    const complete = () => {
+      const { app, storage } = w.Baby;
+      return app.started && !storage.isPartial(app.state) && !storage.writing() && !localStorage.getItem(PENDING)
+        && status() === 'idle' && cloud().head === repo.head() && repo.head() !== otherHead;
+    };
+    const recovered = await until(complete);
+    const logIds = () => w.Baby.app.state.baby.logs.map((l) => l.id);
+    const expected = [...staged.baby.logs.map((l) => l.id), remoteLog.id].sort().join();
+    log(recovered && logIds().sort().join() === expected && names().includes('honey-pot/logs-2026-09.json'),
+      '读齐以后自动同步：保留九月、十月暂存和云端的新增记录，并上传九月', names().join());
+    await open(null, snapshot(), { useIndexedDB: true });
+    log(await until(() => w.Baby.app.started) && logIds().sort().join() === expected, '重新打开，从 IndexedDB 读回完整的合并结果');
 
     // ---- 清空全部数据时断开 ----
     await openSettings();
