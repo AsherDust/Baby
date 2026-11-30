@@ -2996,6 +2996,7 @@ function fakeStore() {
       this.reads += 1;
       return this.failRead ? Promise.reject(new Error('读不出来')) : Promise.resolve(Object.fromEntries(months.map((m) => [m, data[m]])));
     },
+    keys() { return this.failRead ? Promise.reject(new Error('读不出来')) : Promise.resolve(Object.keys(data)); },
     write(changes) { return new Promise((resolve, reject) => jobs.push({ changes, resolve, reject })); },
     done() {
       const job = jobs.shift();
@@ -3123,6 +3124,34 @@ test('本机存储：IndexedDB 读不出来时只存其余的记录、不碰月�
   S.useStore(box);
   settle(S.complete(S.load()));
   eq([S.lostMonths(), keysOf(LS.getItem(MONTHS)).includes('2026-09')], [[], false], '目录里去掉了，再打开不再提示');
+});
+
+test('本机存储：月份目录坏了或不见了，按 IndexedDB 里实际有的月份重建，存的时候不会把整月盖掉', () => {
+  const LS = globalThis.localStorage;
+  for (const bad of ['{坏了', '[]', null]) {
+    const box = fakeStore();
+    S.useStore(box);
+    const s = threeMonths();
+    moveIn(box, s);
+    Bb.addLog(s.baby, Bb.readLog('diaper', { date: '2026-10-12', time: '11:00', pee: true }, tAt('2026-10-12', '12:00')));
+    S.save(s);
+    const months = JSON.stringify(box.data);
+    if (bad == null) LS.removeItem(MONTHS);
+    else LS.setItem(MONTHS, bad);
+    S.useStore(box);
+    const st = S.load();
+    ok(S.isPartial(st), `目录是 ${bad}：先当成缺了月份，不当成没有`);
+    M.upsertWeight(st, '2026-10-12', 57);
+    S.save(st);
+    eq([box.jobs.length, JSON.stringify(box.data)], [1, months], `目录是 ${bad}：补齐之前存一次，IndexedDB 里的月份不动`);
+    const full = settle(S.complete(st));
+    eq([full.baby.logs.length, keysOf(LS.getItem(MONTHS)), S.lostMonths()], [4, ['2026-08', '2026-09'], []], `目录是 ${bad}：补齐了，目录按 IndexedDB 重建好，暂存里还没写进去的十月也在`);
+    Bb.addLog(full.baby, Bb.readLog('diaper', { date: '2026-09-16', time: '09:00', pee: true }, tAt('2026-10-12', '12:00')));
+    S.save(full);
+    while (box.jobs.length) box.done();
+    eq([JSON.parse(box.data['2026-09']).length, keysOf(LS.getItem(MONTHS)), LS.getItem(PENDING)], [2, ['2026-08', '2026-09', '2026-10'], null],
+      `目录是 ${bad}：之后在九月加一条，九月原来的那条还在；十月写进去以后也进了目录`);
+  }
 });
 
 test('本机存储：别的标签页改了才算变了；清除宝宝、清空全部时月份一起删；没有 IndexedDB 就一直用老办法', () => {

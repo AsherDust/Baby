@@ -53,6 +53,7 @@
       return fallback;
     }
   };
+  const isMap = (x) => Boolean(x) && typeof x === 'object' && !Array.isArray(x);
   const fp = (json) => `${json.length}:${hash(json)}`;
   // 和云同步按月分文件一样按 UTC 的月份
   const monthOf = (ms) => new Date(ms).toISOString().slice(0, 7);
@@ -124,11 +125,14 @@
           return state;
         }
       } else {
-        const index = parsed(read(MONTHS), {});
+        const index = parsed(read(MONTHS), null);
         const pending = parsed(read(PENDING), {});
+        // 月份目录读不出来（坏了或者不见了）：不能当成没有月份，否则这次存的会把 IndexedDB 里的整月盖掉；
+        // 先给出缺了所有月份的一份，complete 时按 IndexedDB 里实际有的月份重建目录
+        const rebuild = !isMap(index);
         const parts = {};
         const missing = [];
-        for (const m of Object.keys(index)) {
+        if (!rebuild) for (const m of Object.keys(index)) {
           if (m in pending) continue;
           if (known[m] !== undefined && fp(known[m]) === index[m]) parts[m] = known[m];
           else missing.push(m);
@@ -138,9 +142,9 @@
         if (state) {
           moved = true;
           // 缺的月份补齐之前先按原来知道的算，这时存一次也不会把它们当成改过的写下去
-          known = missing.length ? { ...known, ...parts } : parts;
+          known = missing.length || rebuild ? { ...known, ...parts } : parts;
           Baby.merge.track(state);
-          if (missing.length) partial.set(state, { main, parts, missing });
+          if (missing.length || rebuild) partial.set(state, { main, parts, missing, rebuild, pending: Object.keys(pending) });
           return state;
         }
       }
@@ -158,15 +162,26 @@
     const info = state && partial.get(state);
     if (!info) return state;
     let got;
+    let missing = info.missing;
     try {
-      got = await store().read(info.missing);
+      if (info.rebuild) missing = (await store().keys()).filter((m) => !info.pending.includes(m));
+      got = await store().read(missing);
     } catch (e) {
       broken = true;
       throw e;
     }
     broken = false;
+    if (info.rebuild) {
+      const index = Object.fromEntries(missing.filter((m) => typeof got[m] === 'string').map((m) => [m, fp(got[m])]));
+      try {
+        localStorage.setItem(MONTHS, JSON.stringify(index));
+      } catch (e) {
+        // 存不下就下次打开再重建一次
+      }
+      lastSig = signature();
+    }
     // IndexedDB 里没有的月份找不回来了（例如浏览器只清了它）：记下来提示一次，从目录里去掉，接着用剩下的
-    lost = info.missing.filter((m) => typeof got[m] !== 'string');
+    lost = info.rebuild ? [] : missing.filter((m) => typeof got[m] !== 'string');
     if (lost.length) {
       const index = parsed(read(MONTHS), {});
       lost.forEach((m) => delete index[m]);
@@ -178,7 +193,7 @@
       lastSig = signature();
     }
     const parts = { ...info.parts };
-    for (const m of info.missing) if (typeof got[m] === 'string') parts[m] = got[m];
+    for (const m of missing) if (typeof got[m] === 'string') parts[m] = got[m];
     const full = assemble(info.main, parts);
     known = parts;
     Baby.merge.track(full);
@@ -332,6 +347,7 @@
       tx.onabort = () => reject(tx.error);
     }));
     return {
+      keys: () => run('readonly', (s) => s.getAllKeys()).then((q) => q.result.map(String)),
       read: (months) => run('readonly', (s) => months.map((m) => [m, s.get(m)]))
         .then((reqs) => Object.fromEntries(reqs.map(([m, q]) => [m, q.result]))),
       write: (changes) => run('readwrite', (s) => {

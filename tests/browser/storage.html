@@ -202,6 +202,14 @@ function seed() {
     a = await open(tabA);
     log(!/没找到/.test(toastOf(a)) && !keys(MONTHS).includes('2026-09'), '只提示一次：再打开不再提');
 
+    // ---- 月份目录坏了：按 IndexedDB 里实际有的月份重建，记录一条不少 ----
+    const before = logs(a);
+    const idbBefore = (await idbKeys()).sort().join();
+    await close(tabA);
+    localStorage.setItem(MONTHS, '{坏了');
+    a = await open(tabA);
+    log(logs(a) === before && keys(MONTHS).join() === idbBefore && !a.Baby.storage.isBroken(), '月份目录坏了：按 IndexedDB 重建，记录一条不少', `${logs(a)}/${before} ${keys(MONTHS).join()} vs ${idbBefore}`);
+
     // ---- 清空全部 ----
     a.document.querySelector('[data-action="open-settings"]').click();
     a.document.querySelector('#settings-dialog [data-action="clear-all"]').click();
