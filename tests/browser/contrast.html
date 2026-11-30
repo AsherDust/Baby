@@ -141,15 +141,12 @@ const SHEETS = [
     const pageLum = lum(backgrounds(d.body).under[0]);
     log(DARK === wantDark && pageLum < 0.2 === wantDark, wantDark ? '按深色模式查：页面底色是深的' : '按浅色模式查：页面底色是浅的', `深色 ${DARK}，底色亮度 ${pageLum.toFixed(2)}`);
     let bad = [];
-    if (DARK) {
-      await open('main', 'records/meds');
-      const label = d.querySelector('.med-axis button:not(:disabled)');
-      const style = w.getComputedStyle(label);
-      const fill = rgba(style.backgroundColor);
-      const card = rgba(w.getComputedStyle(d.querySelector('.card-meds')).backgroundColor);
-      log(ratio(fill, card) >= 1.75 && ratio(rgba(style.color), fill) >= 4.5,
-        '深色用药阶段标签有独立底色，文字清晰可辨');
-    }
+    await open('main', 'records/meds');
+    const label = d.querySelector('.med-axis button:not(:disabled)');
+    const style = w.getComputedStyle(label);
+    const trackFill = w.getComputedStyle(d.querySelector('.med-track > span')).backgroundColor;
+    log(style.backgroundColor === trackFill && ratio(rgba(style.color), rgba(trackFill)) >= 4.5,
+      '可点击的用药阶段标签与普通底轨同色，文字对比度不低于 4.5:1');
     for (const [scene, route] of PAGES) {
       await open(scene, route);
       await wait(150);
