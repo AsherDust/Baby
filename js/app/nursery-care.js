@@ -7,6 +7,7 @@
     babyFoodDot, babySaved: saved, babyRadio: radio, babyField: field,
   } = app;
 
+  const { putBack } = globalThis.Baby.util;
   const kid = () => app.state.baby;
 
   function openMilestoneSheet(id) {
@@ -233,7 +234,7 @@
       ui.clearInputs.push('g-weight', 'g-length', 'g-head', 'g-date');
       saved(say('growth'), () => {
         Bb.removeGrowth(b, f.date);
-        if (before) b.growth = b.growth.concat(before).sort((x, y) => (x.date < y.date ? -1 : 1));
+        if (before) Bb.restoreGrowth(b, before);
       });
     },
 
@@ -330,7 +331,7 @@
       const removed = Bb.removeGrowth(b, el.dataset.date);
       if (!removed) return;
       saved(`删掉了 ${D.formatDate(removed.date)} 的这次`, () => {
-        b.growth = b.growth.concat(removed).sort((x, y) => (x.date < y.date ? -1 : 1));
+        Bb.restoreGrowth(b, removed);
       });
     },
 
@@ -350,7 +351,7 @@
       const b = kid();
       const removed = Bb.removeMoment(b, el.dataset.id);
       if (!removed) return;
-      saved(`删掉了「${removed.item.name}」`, () => b.moments.splice(removed.index, 0, removed.item));
+      saved(`删掉了「${removed.item.name}」`, () => putBack(b.moments, removed.index, removed.item));
     },
 
     'vaccine-done'(el) {
@@ -409,7 +410,7 @@
       const b = kid();
       const removed = Bb.removeExtraVaccine(b, el.dataset.id);
       if (!removed) return;
-      saved(`删掉了「${removed.item.name}」`, () => b.extraVaccines.splice(removed.index, 0, removed.item));
+      saved(`删掉了「${removed.item.name}」`, () => putBack(b.extraVaccines, removed.index, removed.item));
     },
 
     'baby-food-open'(el) {

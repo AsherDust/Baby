@@ -353,6 +353,13 @@ test('导出到日历的产检：还没做、还来得及的；建议日子过�
   ok(/按孕周推算的建议日期/.test(Cal.checkupEvent(later.ck, later.status).description), '还没到的照旧写建议日期');
 });
 
+test('过了的产检一键标完成：在核心里做，返回标了哪几次好撤销', () => {
+  const s = M.createState({ dueDate: DUE });
+  const marked = M.markPastCheckups(s, '2026-10-12');
+  eq(marked.map((c) => c.id), ['early-us', 'booking', 'nt', 'screening']);
+  ok(marked.every((c) => c.done) && !s.checkups.find((c) => c.id === 'anomaly').done, '窗口还开着的不动');
+});
+
 test('页面提醒只包含今天和明天、没完成的产检', () => {
   const s = M.createState({ dueDate: DUE });
   M.updateCheckup(s, 'ogtt', { date: '2026-10-13' });
@@ -1976,6 +1983,18 @@ test('尿布颜色：记的时候和读出来时同一个规则，存下去的�
   Bb.addLog(b, read('<script>'));
   const back = Bb.normalize(JSON.parse(JSON.stringify(b)), '2026-04-20');
   eq(back.logs[0].color, b.logs[0].color, '读回来和存下去的一样');
+});
+
+test('生长记录撤销：放回去按日期排好，同一天的换成原来那条', () => {
+  const b = newborn('2026-01-15');
+  Bb.setGrowth(b, { date: '2026-02-15', weight: '4.2' });
+  Bb.setGrowth(b, { date: '2026-03-15', weight: '5.1' });
+  const removed = Bb.removeGrowth(b, '2026-02-15');
+  Bb.restoreGrowth(b, removed);
+  eq(b.growth.map((g) => g.date), ['2026-01-15', '2026-02-15', '2026-03-15'].filter((d) => b.growth.some((g) => g.date === d)));
+  ok(b.growth.findIndex((g) => g.date === '2026-02-15') < b.growth.findIndex((g) => g.date === '2026-03-15'), '按日期排好');
+  Bb.restoreGrowth(b, { ...removed, weight: 4.3 });
+  eq(b.growth.filter((g) => g.date === '2026-02-15').map((g) => g.weight), [4.3], '同一天只留一条');
 });
 
 test('生长曲线画到第几天：多画两个月，至少半年，最多两岁', () => {

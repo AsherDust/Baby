@@ -4,7 +4,7 @@
   // 疫苗日程，里程碑，辅食推荐。内容在 data/baby.js、data/baby-food.js，生长标准在 data/growth.js，这里不碰页面
   const Baby = globalThis.Baby || (globalThis.Baby = {});
   const D = Baby.dates;
-  const { pad: pad2, text, isBlank, isClock, isTime, decimal, toNumber, newId, byStart, hash } = Baby.util;
+  const { pad: pad2, text, isBlank, isClock, isTime, decimal, toNumber, newId, byStart, byDate, hash } = Baby.util;
   const { msg } = Baby.i18n;
 
   // short：就诊小结里写的
@@ -289,7 +289,7 @@
       birthDate: raw.birthDate,
       birthTime: isClock(raw.birthTime) ? raw.birthTime : '',
       logs: unique,
-      growth: [...growth.values()].sort((a, b) => (a.date < b.date ? -1 : 1)),
+      growth: [...growth.values()].sort(byDate),
       vaccines: bookings(raw.vaccines),
       extraVaccines: list(raw.extraVaccines, (v) => (v && isId(v.id) && text(v.name, 20) && D.isISODate(v.date)
         ? { id: v.id, name: text(v.name, 20), date: v.date, done: v.done === true } : null)),
@@ -633,7 +633,7 @@
     const previous = b.growth.find((g) => g.date === f.date) || null;
     const item = { date: f.date };
     for (const m of METRICS) item[m.id] = parseMetric(m.id, f[m.id]);
-    b.growth = b.growth.filter((g) => g.date !== f.date).concat(item).sort((x, y) => (x.date < y.date ? -1 : 1));
+    b.growth = b.growth.filter((g) => g.date !== f.date).concat(item).sort(byDate);
     return previous;
   }
 
@@ -643,6 +643,11 @@
     const hit = b.growth.splice(index, 1)[0];
     Baby.merge.drop(b.removed, `growth:${date}`, hit);
     return hit;
+  }
+
+  /** 撤销：把一次生长记录放回去（同一天的换成它），按日期排好 */
+  function restoreGrowth(b, item) {
+    b.growth = b.growth.filter((g) => g.date !== item.date).concat(item).sort(byDate);
   }
 
   /** 某天的 L、M、S：按周取的点之间线性插值；超出 0–2 岁返回 null */
@@ -771,7 +776,7 @@
   function addExtraVaccine(b, f) {
     const v = { id: newId('xv'), name: text(f.name, 20), date: f.date, done: f.done === true };
     b.extraVaccines.push(v);
-    b.extraVaccines.sort((x, y) => (x.date < y.date ? -1 : 1));
+    b.extraVaccines.sort(byDate);
     return v;
   }
 
@@ -901,7 +906,7 @@
 
   /** 长了几颗、第一颗、接下来一般长哪种、算不算出牙晚 */
   function teethSummary(rows, b, book, today) {
-    const done = rows.filter((r) => r.date).sort((x, y) => (x.date < y.date ? -1 : 1));
+    const done = rows.filter((r) => r.date).sort(byDate);
     const next = rows.filter((r) => !r.date).sort((x, y) => x.from - y.from || x.to - y.to)[0] || null;
     return { count: done.length, first: done[0] || null, next, late: !done.length && !b.milestones.tooth && ageOf(b.birthDate, today).months >= book.teethLate };
   }
@@ -935,7 +940,7 @@
   function addMoment(b, name, date) {
     const m = { id: newId('mo'), name: text(name, 20), date };
     b.moments.push(m);
-    b.moments.sort((x, y) => (x.date < y.date ? -1 : 1));
+    b.moments.sort(byDate);
     return m;
   }
 
@@ -1053,6 +1058,7 @@
     growthError,
     setGrowth,
     removeGrowth,
+    restoreGrowth,
     lmsAt,
     zScore,
     valueAt,

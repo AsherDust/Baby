@@ -19,6 +19,10 @@
   const toNumber = (v) => (typeof v === 'number' ? v : Number(String(v ?? '').trim().replace(/[,，]/, '.')));
   const newId = (prefix) => `${prefix}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
   const byStart = (a, b) => a.start - b.start;
+  /** 按 date（YYYY-MM-DD）从早到晚 */
+  const byDate = (a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
+  /** 撤销删除：放回原来的位置 */
+  const putBack = (list, index, item) => { list.splice(index, 0, item); };
 
   /** FNV-1a（32 位）：同一个日期、编号总挑出同一个结果 */
   function hash(s) {
@@ -30,5 +34,5 @@
     return h >>> 0;
   }
 
-  Baby.util = { pad, text, isBlank, isClock, isTime, decimal, toNumber, newId, byStart, hash };
+  Baby.util = { pad, text, isBlank, isClock, isTime, decimal, toNumber, newId, byStart, byDate, putBack, hash };
 })();

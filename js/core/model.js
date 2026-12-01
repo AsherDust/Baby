@@ -2,7 +2,7 @@
   'use strict';
   const Baby = globalThis.Baby || (globalThis.Baby = {});
   const D = Baby.dates;
-  const { text, isBlank, isClock, isTime, decimal, toNumber, newId, byStart } = Baby.util;
+  const { text, isBlank, isClock, isTime, decimal, toNumber, newId, byStart, byDate } = Baby.util;
   const { msg } = Baby.i18n;
   const C = Baby.content;
   const St = Baby.stories;
@@ -67,7 +67,6 @@
   /** 提示里「填 min–max 之间」的参数 */
   const span = ([min, max]) => ({ min, max });
   const mean = (list) => list.reduce((s, n) => s + n, 0) / list.length;
-  const byDate = (a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
   const bagGroupId = (g) => (C.BAG_GROUPS.some((x) => x.id === g) ? g : 'misc');
 
   /** 56.2 / "56,2" / "56.2kg" / "112斤" → 千克数；不合理的返回 null */
@@ -648,6 +647,13 @@
     const [ck] = state.checkups.splice(index, 1);
     Mg.drop(state.removed, `checkup:${id}`, ck);
     return { ck, index };
+  }
+
+  /** 建议日子过了、没标完成的都标成完成；返回标了的那几次，撤销用 */
+  function markPastCheckups(state, today) {
+    const rows = scheduleRows(state, today).filter((r) => r.status.kind === 'past').map((r) => r.ck);
+    rows.forEach((ck) => { ck.done = true; });
+    return rows;
   }
 
   /** 模板里的产检恢复成默认（自己添加的保留） */
@@ -1376,6 +1382,7 @@
     checkupError,
     scheduleRows,
     calendarRows,
+    markPastCheckups,
     nextCheckup,
     reminders,
     pendingNotifications,

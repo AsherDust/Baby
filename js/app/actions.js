@@ -2,6 +2,7 @@
   'use strict';
   // 表单提交和按钮动作；设置里管数据的那些（备份、合并、恢复默认、清空）在 backup.js
   const { dates: D, content: C, model: M, journal: J, app } = globalThis.Baby;
+  const { putBack } = globalThis.Baby.util;
   const {
     settingsDialog, checkupDialog, medDialog, sheetDialog, notifyPermission, JOURNAL_SHOWN, ui, render, go, closeDialog,
     openGlucoseSheet, openUltrasoundSheet, openJournalSheet, openMoodDaySheet, openSettings, openCheckupDialog, openMedDialog, formError, submitButton,
@@ -210,7 +211,7 @@
       if (!removed) return;
       persist();
       render();
-      toast('删掉了这条心情', () => app.state.journal.splice(removed.index, 0, removed.entry));
+      toast('删掉了这条心情', () => putBack(app.state.journal, removed.index, removed.entry));
     },
 
     'mood-tally'() {
@@ -318,11 +319,10 @@
     },
 
     'mark-past-done'() {
-      const rows = M.scheduleRows(app.state, ui.today).filter((r) => r.status.kind === 'past');
-      rows.forEach((r) => { r.ck.done = true; });
+      const marked = M.markPastCheckups(app.state, ui.today);
       persist();
       render();
-      toast(`${rows.length} 次产检标为完成`, () => rows.forEach((r) => { r.ck.done = false; }));
+      toast(`${marked.length} 次产检标为完成`, () => marked.forEach((ck) => { ck.done = false; }));
     },
 
     'add-checkup'() {
@@ -339,7 +339,7 @@
       persist();
       closeDialog(checkupDialog);
       render();
-      toast(`删掉了「${removed.ck.title}」`, () => app.state.checkups.splice(removed.index, 0, removed.ck));
+      toast(`删掉了「${removed.ck.title}」`, () => putBack(app.state.checkups, removed.index, removed.ck));
     },
 
     'add-med'() {
@@ -356,7 +356,7 @@
       persist();
       closeDialog(medDialog);
       render();
-      toast(`删掉了「${removed.med.name}」`, () => app.state.meds.splice(removed.index, 0, removed.med));
+      toast(`删掉了「${removed.med.name}」`, () => putBack(app.state.meds, removed.index, removed.med));
     },
 
     'stop-med'(el) {
@@ -414,7 +414,7 @@
       if (!removed) return;
       persist();
       render();
-      toast('这次胎动记录删掉了', () => app.state.kicks.splice(removed.index, 0, removed.session));
+      toast('这次胎动记录删掉了', () => putBack(app.state.kicks, removed.index, removed.session));
     },
 
     'toggle-contraction'() {
@@ -428,7 +428,7 @@
       if (!removed) return;
       persist();
       render();
-      toast('删掉了一条宫缩记录', () => app.state.contractions.splice(removed.index, 0, removed.contraction));
+      toast('删掉了一条宫缩记录', () => putBack(app.state.contractions, removed.index, removed.contraction));
     },
 
     'clear-contractions'() {
@@ -449,7 +449,7 @@
       if (!removed) return;
       persist();
       render();
-      toast(`删掉了 ${removed.record.sys}/${removed.record.dia} 这条`, () => app.state.bp.splice(removed.index, 0, removed.record));
+      toast(`删掉了 ${removed.record.sys}/${removed.record.dia} 这条`, () => putBack(app.state.bp, removed.index, removed.record));
     },
 
     'glucose-after'(el) {
@@ -485,7 +485,7 @@
       if (!removed) return;
       persist();
       render();
-      toast('删掉了这次 B 超记录', () => app.state.ultrasounds.splice(removed.index, 0, removed.record));
+      toast('删掉了这次 B 超记录', () => putBack(app.state.ultrasounds, removed.index, removed.record));
     },
 
     'toggle-bag-item'(el) {
@@ -517,7 +517,7 @@
       if (!removed) return;
       persist();
       render();
-      toast(`删掉了「${removed.item.name}」`, () => app.state.bag.splice(removed.index, 0, removed.item));
+      toast(`删掉了「${removed.item.name}」`, () => putBack(app.state.bag, removed.index, removed.item));
     },
 
     'export-ics'() {
