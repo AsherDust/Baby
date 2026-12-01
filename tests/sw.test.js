@@ -22,7 +22,7 @@ function eq(actual, expected, label = '') {
 
 const ORIGIN = 'https://baby.test';
 const keyOf = (url) => url.replace(ORIGIN, '').replace(/^\//, '').replace(/\?.*$/, '');
-const res = (body) => ({ ok: true, body, clone: () => res(body), text: async () => body });
+const res = (body, status = 200, type = 'basic') => ({ ok: status >= 200 && status < 300, status, type, body, clone: () => res(body, status, type), text: async () => body });
 const handlers = {};
 const cache = new Map();
 const net = new Map();
@@ -78,9 +78,19 @@ globalThis.setTimeout = (fn, ms, ...args) => {
 const drain = () => {
   for (let i = 0; i < 20; i += 1) drainMicrotasks();
 };
-const answer = (key, body) => {
-  net.get(key).pop().resolve(res(body));
+const answer = (key, body, status = 200, type = 'basic') => {
+  net.get(key).pop().resolve(res(body, status, type));
   drain();
+};
+// 新的测试先清掉前面留下的缓存、请求、通知（sw.js 里按页面记的 fromCache 用不同的 clientId 隔开）
+const reset = () => {
+  // 前面没回的请求先回掉（503 不会进缓存），不然 sw.js 里「还在等的请求」一直不归零，「有新版本」那一步就测不到
+  for (const list of net.values()) list.splice(0).forEach((p) => p.resolve(res('', 503)));
+  drain();
+  cache.clear();
+  net.clear();
+  posted.length = 0;
+  timers = [];
 };
 const fail = (key) => {
   net.get(key).pop().reject(new TypeError('Failed to fetch'));
@@ -94,9 +104,9 @@ const slowNetwork = () => {
   drain();
 };
 
-function request(path, { navigate = false, clientId = '', resultingClientId = '' } = {}) {
+function request(path, { navigate = false, clientId = '', resultingClientId = '', method = 'GET' } = {}) {
   const e = {
-    request: { url: `${ORIGIN}/${path}`, method: 'GET', mode: navigate ? 'navigate' : 'no-cors' },
+    request: { url: `${ORIGIN}/${path}`, method, mode: navigate ? 'navigate' : 'no-cors' },
     clientId,
     resultingClientId,
     response: null,
@@ -182,6 +192,40 @@ test('别的网站的请求（比如 GitHub）不经过这里', () => {
     waitUntil() {},
   };
   handlers.fetch(e);
+});
+
+test('服务器出错、找不到：原样交给页面，不存进缓存，缓存里的好版本还在', () => {
+  reset();
+  cache.set('js/app.js', '好的脚本');
+  const missing = request('js/app.js', { clientId: 'q1' });
+  answer('js/app.js', 'Not Found', 404);
+  eq([missing.response && missing.response.status, cache.get('js/app.js')], [404, '好的脚本'], '404 交给页面，不覆盖缓存');
+  const broken = request('js/app.js', { clientId: 'q1' });
+  answer('js/app.js', 'oops', 500);
+  eq([broken.response && broken.response.status, cache.get('js/app.js')], [500, '好的脚本'], '500 也一样');
+});
+
+test('打开页面时遇到跳转：交给浏览器去跳，不存进缓存', () => {
+  reset();
+  const page = request('index.html', { navigate: true, resultingClientId: 'q2' });
+  answer('index.html', '', 0, 'opaqueredirect');
+  eq([page.response && page.response.type, cache.has('index.html')], ['opaqueredirect', false]);
+});
+
+test('不是 GET 的请求不接管', () => {
+  reset();
+  const e = request('api/whatever', { method: 'POST' });
+  eq([e.response, net.size], [null, 0]);
+});
+
+test('网慢先用了缓存，网络回来的和缓存一样：不提示有新版本', () => {
+  reset();
+  cache.set('index.html', '同一个页面');
+  const page = request('index.html', { navigate: true, resultingClientId: 'q3' });
+  slowNetwork();
+  eq(page.response && page.response.body, '同一个页面');
+  answer('index.html', '同一个页面');
+  eq(posted, [], '内容没变就不打扰');
 });
 
 print(`\nservice worker：${passed} 通过，${failures.length} 失败`);
