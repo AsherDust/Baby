@@ -1446,6 +1446,10 @@ test('心情关怀：最近 14 天里有 5 天以上低落或焦虑才提醒，�
   eq(J.careCheck(list, '2026-10-12'), { days: 4, show: false });
   eq(J.careCheck([...list, e('2026-09-30', 'anxious')], '2026-10-12'), { days: 5, show: true });
   eq(J.careCheck(list, '2026-10-20').days, 3, '两周以前的不算');
+  const four = [e('2026-10-12', 'low'), e('2026-10-10', 'low'), e('2026-10-08', 'low'), e('2026-10-06', 'low')];
+  eq([J.careCheck([...four, e('2026-09-29', 'low')], '2026-10-12').show, J.careCheck([...four, e('2026-09-28', 'low')], '2026-10-12').show], [true, false],
+    '13 天前（连今天正好 14 天）还算，14 天前不算');
+  eq(J.careCheck([...four, e('2026-10-13', 'low')], '2026-10-12'), { days: 4, show: false }, '以后日期的记录不算');
   eq([J.CARE_DAYS, J.CARE_MIN], [14, 5]);
   const raw = M.createState({ dueDate: DUE });
   raw.prefs.moodCareHidden = '2026-10-12';
