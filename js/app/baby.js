@@ -26,11 +26,7 @@
       </p>`;
   }
 
-  /** 45 分钟 / 1 小时 20 分 */
-  function minText(min) {
-    if (min < 60) return `${min} 分钟`;
-    return `${Math.floor(min / 60)} 小时${min % 60 ? ` ${min % 60} 分` : ''}`;
-  }
+  const minText = app.minutesText;
 
   /** 刚刚 / 25 分钟前 / 2 小时 10 分前 */
   function agoText(ms, now) {

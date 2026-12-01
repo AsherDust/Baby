@@ -248,7 +248,7 @@
     const s = Math.round(ms / 1000);
     if (s < 60) return `${s} 秒`;
     const m = Math.floor(s / 60);
-    if (m >= 60) return `${Math.floor(m / 60)} 小时 ${m % 60} 分`;
+    if (m >= 60) return app.minutesText(m);
     return s % 60 ? `${m} 分 ${s % 60} 秒` : `${m} 分钟`;
   }
 

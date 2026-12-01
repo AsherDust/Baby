@@ -66,6 +66,8 @@
   const clamp01 = (n) => Math.min(Math.max(n, 0), 1);
   /** 一位小数，整数不带 .0 */
   const num1 = (n) => String(Math.round(n * 10) / 10);
+  /** 多少分钟：「45 分钟」「1 小时」「1 小时 20 分」 */
+  const minutesText = (min) => (min < 60 ? `${min} 分钟` : `${Math.floor(min / 60)} 小时${min % 60 ? ` ${min % 60} 分` : ''}`);
   /** 孕期增重和推荐范围比（M.gainStatus 的 level） */
   const GAIN_LEVELS = { ok: '在推荐范围内', high: '比推荐长得快', low: '比推荐长得慢' };
   const pad2 = (n) => String(n).padStart(2, '0');
@@ -149,7 +151,7 @@
 
   Object.assign(app, {
     root, toastBox, settingsDialog, checkupDialog, medDialog, sheetDialog, DIALOGS, SECTIONS, TABS, SUB_VIEWS, SUB_NAMES, subName,
-    WEIGHTS_SHOWN, JOURNAL_SHOWN, BAG_REMIND_FROM, BAG_READY_BY, KICKS_FROM, TERM_FROM, esc, kg, kgDiff, clamp01, num1, GAIN_LEVELS, pad2, hhmm, dayTime,
+    WEIGHTS_SHOWN, JOURNAL_SHOWN, BAG_REMIND_FROM, BAG_READY_BY, KICKS_FROM, TERM_FROM, esc, kg, kgDiff, clamp01, num1, minutesText, GAIN_LEVELS, pad2, hhmm, dayTime,
     notifyPermission, isStandalone, isIOS, isWeChat, isMobile, isTouch, atRisk, ui, storyTexts, afterRender, greeting
   });
 })();
