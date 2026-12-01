@@ -302,6 +302,16 @@ const click = async (sel) => { const el = $(sel); if (!el) throw new Error(`找�
     await click('[data-action="vaccine-ics"]');
     const ics = blobs.length ? textOf(blobs[0]) : '';
     log(/X-WR-CALNAME:疫苗接种/.test(ics) && (ics.match(/BEGIN:VEVENT/g) || []).length >= 10 && /DTSTART;VALUE=DATE:20261013/.test(ics), '导出疫苗日历，约好的按约的日子', ics.slice(0, 80));
+    // 约的日子过了还没记打完：不写成「约在」一个过去的日子，摘要里也一样
+    w.Baby.app.state.baby.vaccines.bcg.booked = '2026-10-11';
+    await nav('#/tools/report');
+    const rpMissed = text($('#report'));
+    await nav('#/baby/vaccines');
+    log(/约的 10月11日过了，打了的话记一下/.test(text($('.remind-strip'))) && !/约在 10月11日/.test(text($('.remind-strip')))
+      && /约的 10月11日过了/.test(rpMissed) && !/约在 10月11日/.test(rpMissed), '约的日子过了没记打完：疫苗页和就诊小结都说过了，不说「约在」', `${text($('.remind-strip'))} | ${rpMissed.match(/下一针[^；。]*/)}`);
+    w.Baby.app.state.baby.vaccines.bcg.booked = '2026-10-13';
+    await nav('#/baby');
+    await nav('#/baby/vaccines');
     d.getElementById('xv-name').value = '乙肝免疫球蛋白';
     $('form[data-form="extra-vaccine"]').requestSubmit();
     await wait(40);

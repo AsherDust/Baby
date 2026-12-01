@@ -5,7 +5,7 @@
   const {
     dates: D, content: C, model: M, chart: Chart, baby: Bb, babyBook: BB, babyFood: FOOD, growthStandard: STD, journal: J, art: A, app,
   } = globalThis.Baby;
-  const { esc, ui, kg, kgDiff, placentaText } = app;
+  const { esc, ui, kg, kgDiff, placentaText, babyExamWhen: examWhen, babyVaccineWhen: vaccineWhen } = app;
 
   const W = 640;
   const row = (label, value) => (value ? `<tr><th>${label}</th><td>${value}</td></tr>` : '');
@@ -188,9 +188,9 @@
     const shots = `
       <ul class="rp-list">
         <li>国家免疫规划疫苗打了 ${vax.filter((r) => r.status === 'done').length}/${vax.length} 针${lateVax.length ? `；<b class="rp-high-text">过了建议时间还没打：${lateVax.map((r) => `${r.name}第 ${r.dose} 剂`).join('、')}</b>` : ''}</li>
-        ${nextVax ? `<li>下一针：${nextVax.name}第 ${nextVax.dose} 剂，${nextVax.booked ? `约在 ${D.formatDate(nextVax.booked)}` : nextVax.status === 'due' ? '已经可以打了' : `${D.formatDate(nextVax.due)}起可以打`}</li>` : ''}
+        ${nextVax ? `<li>下一针：${nextVax.name}第 ${nextVax.dose} 剂，${vaccineWhen(nextVax, true)}</li>` : ''}
         ${b.extraVaccines.length ? `<li>自费疫苗：${b.extraVaccines.map((v) => `${esc(v.name)}（${D.formatDate(v.date)}${v.done ? '' : '，约好了'}）`).join('、')}</li>` : ''}
-        <li>儿保体检做了 ${exams.filter((r) => r.status === 'done').length}/${exams.length} 次${nextExam ? `；下一次：${nextExam.name}，${nextExam.booked ? `约在 ${D.formatDate(nextExam.booked)}` : `${D.formatDate(nextExam.from)}起`}` : ''}</li>
+        <li>儿保体检做了 ${exams.filter((r) => r.status === 'done').length}/${exams.length} 次${nextExam ? `；下一次：${nextExam.name}，${examWhen(nextExam, true)}` : ''}</li>
       </ul>`;
 
     let food = '';

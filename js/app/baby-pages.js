@@ -5,7 +5,7 @@
   const { dates: D, baby: Bb, babyBook: BOOK, babyFood: FOOD, growthStandard: STD, chart: Chart, art: A, app } = globalThis.Baby;
   const {
     esc, ui, babyAgeNow: ageNow, babyWho: who, babySexName: sexName, babyWhenText: whenText, babyLevelNames: LEVEL_NAMES,
-    babySiteName: siteName, babyFoodDot: foodDot, babyExamWhen: examWhen, viewBabyLogRow: viewLogRow, viewBabyDaily: viewDaily,
+    babySiteName: siteName, babyFoodDot: foodDot, babyExamWhen: examWhen, babyVaccineWhen: vaccineWhen, viewBabyLogRow: viewLogRow, viewBabyDaily: viewDaily,
   } = app;
 
   const VIEWS = [['', '日常'], ['growth', '成长'], ['vaccines', '疫苗'], ['exams', '体检'], ['health', '健康'], ['food', '辅食']];
@@ -165,12 +165,6 @@
         </section>
         <p class="fineprint">坐、爬、站、走参考 WHO 运动发育研究，其它是大致的时间。每个宝宝节奏不一样，早一点、晚一点都常见；一直没出现，或者会了又不会了，体检时问问医生。</p>
       </article>`;
-  }
-
-  /** 下一针什么时候：约好的日子；已经可以打的就说可以打了，不写已经过去的日子 */
-  function vaccineWhen(r) {
-    if (r.booked) return `约在 ${D.formatDate(r.booked, { weekday: true })}`;
-    return r.status === 'due' ? '已经可以打了' : `${D.formatDate(r.due)}起可以打`;
   }
 
   function viewVaccines() {

@@ -307,10 +307,22 @@
     });
   }
 
-  function examWhen(r) {
-    if (r.booked) return `约在 ${D.formatDate(r.booked, { weekday: true, relativeTo: ui.today })}`;
-    if (r.status === 'due') return `现在可以去了，${D.formatDate(r.to, { relativeTo: ui.today })}前`;
-    return `${D.formatDate(r.from, { relativeTo: ui.today })}起可以去`;
+  // 页面上的日子带星期、说「明天」；打印的摘要（plain）只写日子
+  const dateText = (date, plain, weekday = false) => D.formatDate(date, plain ? {} : { weekday, relativeTo: ui.today });
+
+  /** 下一次体检什么时候；约的日子过了还没记做过的，不写成「约在」一个过去的日子 */
+  function examWhen(r, plain = false) {
+    if (r.booked && r.booked < ui.today) return `约的 ${dateText(r.booked, true)}过了，做了的话记一下`;
+    if (r.booked) return `约在 ${dateText(r.booked, plain, true)}`;
+    if (r.status === 'due') return `现在可以去了，${dateText(r.to, plain)}前`;
+    return `${dateText(r.from, plain)}起可以去`;
+  }
+
+  /** 下一针什么时候：已经可以打的说可以打了，约的日子过了还没记打完的也说清楚，不写已经过去的日子 */
+  function vaccineWhen(r, plain = false) {
+    if (r.booked && r.booked < ui.today) return `约的 ${dateText(r.booked, true)}过了，打了的话记一下`;
+    if (r.booked) return `约在 ${dateText(r.booked, plain, true)}`;
+    return r.status === 'due' ? '已经可以打了' : `${dateText(r.due, true)}起可以打`;
   }
 
   // ---------- 首页 ----------
@@ -429,8 +441,7 @@
     if (late.length) {
       items.push(todoItem({ icon: A.icon.syringe, alert: true, title: `有 ${late.length} 针过了建议的时间`, text: `${late.slice(0, 2).map((r) => `${r.name}第 ${r.dose} 剂`).join('、')} · <a class="link" href="#/baby/vaccines">去看看</a>` }));
     } else if (next) {
-      const when = next.booked ? `约在 ${D.formatDate(next.booked, { weekday: true })}` : next.status === 'due' ? '已经可以打了' : `${D.formatDate(next.due)}起可以打`;
-      items.push(todoItem({ icon: A.icon.syringe, title: `下一针：${next.name}第 ${next.dose} 剂`, text: `${when} · <a class="link" href="#/baby/vaccines">疫苗</a>` }));
+      items.push(todoItem({ icon: A.icon.syringe, title: `下一针：${next.name}第 ${next.dose} 剂`, text: `${vaccineWhen(next)} · <a class="link" href="#/baby/vaccines">疫苗</a>` }));
     }
     const stash = Bb.stashRows(b, now).filter((r) => r.status !== 'ok');
     if (stash.length) {
@@ -494,6 +505,6 @@
     viewBornCard, viewBabyBanner, viewBabyHero, babyLive, drawTrend, babyMinText: minText, babyLogInfo: logInfo, babyFoodDot: foodDot,
     // baby-pages.js 里的几页也要用
     babyAgeNow: ageNow, babyWho: who, babySexName: sexName, babyWhenText: whenText, babyLevelNames: LEVEL_NAMES, babySiteName: siteName,
-    babyExamWhen: examWhen, viewBabyLogRow: viewLogRow, viewBabyDaily: viewDaily
+    babyExamWhen: examWhen, babyVaccineWhen: vaccineWhen, viewBabyLogRow: viewLogRow, viewBabyDaily: viewDaily
   });
 })();
