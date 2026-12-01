@@ -259,6 +259,11 @@ test('体重和推荐范围比：偏快、正常、偏慢；孕前的、没填�
   M.upsertWeight(s, '2026-10-12', 56.2);
   const st = M.gainStatus(s, '2026-10-12');
   eq([st.level, st.gain, st.range, st.weeks], ['ok', 4.2, [3.21, 6.81], 24]);
+  const levelAt = (kg) => {
+    M.upsertWeight(s, '2026-10-12', kg);
+    return M.gainStatus(s, '2026-10-12').level;
+  };
+  eq([levelAt(58.81), levelAt(58.82), levelAt(55.21), levelAt(55.2)], ['ok', 'high', 'ok', 'low'], '正好等于上限、下限还算在范围里，多 / 少 0.01 kg 就不算');
   M.upsertWeight(s, '2026-10-12', 59.5);
   eq(M.gainStatus(s, '2026-10-12').level, 'high');
   M.upsertWeight(s, '2026-10-12', 54.5);
