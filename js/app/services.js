@@ -145,16 +145,19 @@
    * 整份换掉记录都走这里：导入备份、合并家人的、云端拉下来的、别的标签页改了的。
    * 撤销都不能再点了；merged（合进来的，还是这家人这份记录）时白噪音、盆底肌计时、朗读接着放，
    * 不然另一台手机记一笔，这台正哄睡的白噪音就停了；换成别的记录或者清空了才停。
-   * 要存的（save）存不下就退回原来的那份并返回 false，页面上显示的和存着的始终一样
+   * 要存的（save）存不下就退回原来的那份并返回 false，页面上显示的和存着的始终一样；
+   * 这时记录没换，声音和计时也不停（撤销按钮会被「没保存成功」的提示顶掉）
    */
   function replaceState(next, { save = true, merged = false } = {}) {
     const before = app.state;
+    app.state = next;
+    if (save && !persist()) {
+      app.state = before;
+      return false;
+    }
     if (merged && next) dropUndo();
     else resetTransient();
-    app.state = next;
-    if (!save || persist()) return true;
-    app.state = before;
-    return false;
+    return true;
   }
 
   let keepAsked = false;

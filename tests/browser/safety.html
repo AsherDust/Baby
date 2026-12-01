@@ -223,8 +223,13 @@ save(seed);
       return realSet.call(this, k, v);
     };
     const saved = w.Baby.app.persist();
+    const stateBefore = w.Baby.app.state;
+    w.Baby.app.ui.noiseOn = { until: null };
+    const replaced = w.Baby.app.replaceState(Baby.model.createState({ dueDate: '2027-03-03' }, TODAY));
     w.Storage.prototype.setItem = realSet;
     log(saved === false && /没保存成功/.test(toastText()), '手机存储满了：提示没保存成功', toastText());
+    log(replaced === false && w.Baby.app.state === stateBefore && w.Baby.app.ui.noiseOn !== null, '整份换记录时存不下：记录退回原来的，正在放的声音也不停');
+    w.Baby.app.stopNoise();
 
     // ---- 别的标签页改了记录：之前的撤销不能再点 ----
     let undone = false;
