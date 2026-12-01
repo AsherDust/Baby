@@ -88,6 +88,9 @@
 
   // ---------- 出生 ----------
 
+  /** 大便颜色的编号（data/baby.js 的 pooColors），记的时候和读出来时同一个规则；不像编号的不要 */
+  const pooColor = (c) => (typeof c === 'string' && /^[a-z]{3,8}$/.test(c) ? c : '');
+
   /**
    * 体重（kg，也可以写斤）、身长头围（cm）。手填的和孕期体重一样只认普通的小数（util.decimal），
    * 单位只认这一项的：体重写 cm 不算；存着的数字按范围检查、取两位小数
@@ -189,7 +192,7 @@
         return { ...base, end };
       case 'diaper':
         if (!l.pee && !l.poo) return null;
-        return { ...base, pee: Boolean(l.pee), poo: Boolean(l.poo), color: l.poo && typeof l.color === 'string' && /^[a-z]{3,8}$/.test(l.color) ? l.color : '' };
+        return { ...base, pee: Boolean(l.pee), poo: Boolean(l.poo), color: l.poo ? pooColor(l.color) : '' };
       case 'temp': {
         const value = Math.round(toNumber(l.value) * 10) / 10;
         if (!(value >= TEMP_RANGE[0] && value <= TEMP_RANGE[1])) return null;
@@ -436,7 +439,7 @@
       }
       case 'diaper':
         if (!f.pee && !f.poo) return { error: msg('log.diaperMissing') };
-        return { ...out, pee: Boolean(f.pee), poo: Boolean(f.poo), color: f.poo && typeof f.color === 'string' ? f.color : '' };
+        return { ...out, pee: Boolean(f.pee), poo: Boolean(f.poo), color: f.poo ? pooColor(f.color) : '' };
       case 'temp': {
         const value = Math.round(toNumber(f.value) * 10) / 10;
         if (!(value >= TEMP_RANGE[0] && value <= TEMP_RANGE[1])) return { error: msg('log.temp', { min: TEMP_RANGE[0], max: TEMP_RANGE[1] }) };

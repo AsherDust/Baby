@@ -1939,6 +1939,15 @@ test('宝宝的体重、身长、头围：和孕期体重一样只认普通小�
   eq([M.parseKg('1e1'), M.parseKg('3.256'), M.parseKg('104斤')], [null, null, 52], '孕期体重同一套规则');
 });
 
+test('尿布颜色：记的时候和读出来时同一个规则，存下去的就是读回来的', () => {
+  const read = (color, poo = true) => Bb.readLog('diaper', { date: '2026-04-20', time: '09:00', pee: !poo, poo, color }, tAt('2026-04-20', '12:00'));
+  eq([read('yellow').color, read('Yellow!').color, read('<b>x</b>').color, read('green', false).color], ['yellow', '', '', ''], '不像编号的不收；没大便不记颜色');
+  const b = newborn('2026-01-15');
+  Bb.addLog(b, read('<script>'));
+  const back = Bb.normalize(JSON.parse(JSON.stringify(b)), '2026-04-20');
+  eq(back.logs[0].color, b.logs[0].color, '读回来和存下去的一样');
+});
+
 test('底部「宝宝」的红点：过了时间的体检和过了时间的疫苗一样算', () => {
   const b = newborn('2026-01-15');
   const allDone = (today) => BOOKB.vaccines.forEach((v) => {
