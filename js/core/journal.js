@@ -19,7 +19,6 @@
 
   const { pad: pad2, isClock } = U;
   const isMood = (m) => MOODS.some((x) => x.id === m);
-  const clockOf = (now) => `${pad2(new Date(now).getHours())}:${pad2(new Date(now).getMinutes())}`;
   const newId = () => U.newId('j');
   // 蜜罐生成的编号带创建毫秒和四位随机后缀，旧记录也能区分同一分钟的先后。
   function createdAt(id) {
@@ -73,7 +72,7 @@
 
   /** 记在今天的带上几点；补记以前的日子不知道几点，就空着 */
   function add(state, f, today, now) {
-    const entry = { id: newId(), ...fields(f), time: f.date === today ? clockOf(now) : '' };
+    const entry = { id: newId(), ...fields(f), time: f.date === today ? D.clockOf(now) : '' };
     state.journal.unshift(entry);
     state.journal.sort(newest);
     return entry;

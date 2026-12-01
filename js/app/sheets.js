@@ -318,8 +318,7 @@
   function versionText() {
     const at = new Date(document.lastModified);
     if (Number.isNaN(at.getTime())) return '';
-    const pad = (n) => String(n).padStart(2, '0');
-    return `当前版本：${at.getMonth() + 1}月${at.getDate()}日 ${pad(at.getHours())}:${pad(at.getMinutes())} 发布。`;
+    return `当前版本：${at.getMonth() + 1}月${at.getDate()}日 ${app.hhmm(at.getTime())} 发布。`;
   }
 
   function viewBabySettings() {

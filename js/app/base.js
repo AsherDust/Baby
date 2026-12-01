@@ -70,11 +70,11 @@
   const minutesText = (min) => (min < 60 ? `${min} 分钟` : `${Math.floor(min / 60)} 小时${min % 60 ? ` ${min % 60} 分` : ''}`);
   /** 孕期增重和推荐范围比（M.gainStatus 的 level） */
   const GAIN_LEVELS = { ok: '在推荐范围内', high: '比推荐长得快', low: '比推荐长得慢' };
-  const pad2 = (n) => String(n).padStart(2, '0');
-  const hhmm = (t) => `${pad2(new Date(t).getHours())}:${pad2(new Date(t).getMinutes())}`;
+  const pad2 = globalThis.Baby.util.pad;
+  const hhmm = D.clockOf;
   /** 某个时刻：「今天 09:30」「昨天 21:10」「10月3日 08:00」，不在 ref 那年的带上年份；ref 是拿来比的那天（YYYY-MM-DD） */
   const dayTime = (t, ref) => {
-    const day = D.localISO(new Date(t));
+    const day = D.dayOf(t);
     const diff = D.diffDays(day, ref);
     return `${diff === 0 ? '今天' : diff === 1 ? '昨天' : D.formatDate(day, { relativeTo: ref })} ${hhmm(t)}`;
   };

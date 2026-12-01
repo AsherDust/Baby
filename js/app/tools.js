@@ -6,7 +6,7 @@
 
   /** 今天（按真实时钟）数完的几次，新的在前 */
   function todayKicks(now) {
-    const day = D.localISO(new Date(now));
+    const day = D.dayOf(now);
     return M.kickReview(app.state, now).filter((r) => !r.running && r.date === day);
   }
 
@@ -241,7 +241,7 @@
   }
 
   /** 今天 08:30 / 昨天 22:10 / 10月3日 09:00 */
-  const whenText = (t, now) => dayTime(t, D.localISO(new Date(now)));
+  const whenText = (t, now) => dayTime(t, D.dayOf(now));
 
   /** 45 秒 / 6 分 30 秒 / 5 分钟 / 1 小时 20 分 */
   function spanText(ms) {
@@ -285,7 +285,7 @@
           </div>
         </div>`;
     } else {
-      const latest = past[0] && past[0].date === D.localISO(new Date(now)) ? past[0] : null;
+      const latest = past[0] && past[0].date === D.dayOf(now) ? past[0] : null;
       main = `
         <div class="kick-start">
           ${latest ? `<p class="kick-result kick-result-${latest.verdict}">${kickAdvice(latest)}</p>` : ''}

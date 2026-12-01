@@ -31,6 +31,11 @@
     return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
   }
 
+  /** 毫秒时间戳是本地的哪天（YYYY-MM-DD） */
+  const dayOf = (ms) => localISO(new Date(ms));
+  /** 毫秒时间戳是本地几点几分（HH:MM） */
+  const clockOf = (ms) => `${pad(new Date(ms).getHours())}:${pad(new Date(ms).getMinutes())}`;
+
   // 地址栏加 ?today=2026-10-15 可以预览某一天的样子。
   function todayOverride() {
     try {
@@ -135,6 +140,8 @@
     TRIMESTER_NAMES,
     isISODate,
     localISO,
+    dayOf,
+    clockOf,
     today,
     addDays,
     diffDays,

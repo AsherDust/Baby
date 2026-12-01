@@ -862,7 +862,7 @@
       }
       return {
         session: k,
-        date: D.localISO(new Date(k.start)),
+        date: D.dayOf(k.start),
         running,
         count,
         taps: k.taps.length,
