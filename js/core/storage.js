@@ -7,10 +7,11 @@
   //   honey-pot:v2:pending  改了、还没确认写进 IndexedDB 的月份。localStorage 是马上写下的，
   //                         写到一半关掉页面也不丢；打开时以它为准，确认写好以后才删
   // IndexedDB 用不了（或者一直写不进去）时，日常记录就留在 honey-pot:v1 里，和搬之前一样
-  // honey-pot:v2 读不出来时，它、月份目录、暂存都另存一份 :unreadable，IndexedDB 里的月份改名成 unreadable:YYYY-MM 留着，
-  // 不会因为之后重新建了记录就被清掉，也不会被新记的同一个月盖掉
+  // honey-pot:v2 读不出来时，它、月份目录、暂存都另存一份 :unreadable；之后重新建了记录、要丢掉月份时，
+  // 这几份改名成 :unreadable:<编号>，IndexedDB 里的月份改名成 unreadable:<编号>:YYYY-MM 留着（同一次用同一个编号），
+  // 不会被清掉，不会被新记的同一个月盖掉，再坏一次也不会盖掉上一次留下的
   const Baby = globalThis.Baby || (globalThis.Baby = {});
-  const { hash } = Baby.util;
+  const { hash, newId } = Baby.util;
 
   const APP = 'honey-pot';
   const KEY = `${APP}:v1`;
@@ -18,6 +19,8 @@
   const MONTHS = `${KEY2}:months`;
   const PENDING = `${KEY2}:pending`;
   const UNREADABLE = 'unreadable:';
+  // 读不出来时另存的副本放在这几个键里
+  const SPARE_SLOTS = [`${KEY}:unreadable`, `${MONTHS}:unreadable`, `${PENDING}:unreadable`];
   const MARK = JSON.stringify({ app: APP, movedTo: KEY2 });
   // 这几项变了就是记录变了（别的标签页收到 storage 事件时用）
   const KEYS = [KEY, KEY2, MONTHS, PENDING];
@@ -323,6 +326,21 @@
   // 宝宝的信息清掉了：月份目录、暂存和 IndexedDB 都不要了，之后又有了就先按老办法存。
   // wipe：用户清空全部时连读不出来时留下的 unreadable: 一起删
   function forget(wipe = false) {
+    // 读不出来时留下的这一份：给个编号挪开，下次再坏也不会盖掉
+    const stamp = damaged && !wipe ? newId('s') : null;
+    if (stamp) {
+      for (const k of SPARE_SLOTS) {
+        const v = read(k);
+        try {
+          if (v != null) {
+            localStorage.setItem(`${k}:${stamp}`, v);
+            drop(k);
+          }
+        } catch (e) {
+          // 存不下就先留在原处
+        }
+      }
+    }
     generation += 1;
     drop(KEY2);
     drop(MONTHS);
@@ -330,7 +348,7 @@
     moved = false;
     known = {};
     const box = store();
-    if (box) (damaged && !wipe ? box.stash() : box.clear(wipe)).catch(() => {});
+    if (box) (stamp ? box.stash(stamp) : box.clear(wipe)).catch(() => {});
     damaged = false;
   }
 
@@ -358,14 +376,26 @@
     return save(now);
   }
 
-  // 读不出来时另存的副本；清空全部时一起删（IndexedDB 里改了名的月份在 forget 里删）
-  const SPARES = [`${KEY}:unreadable`, `${MONTHS}:unreadable`, `${PENDING}:unreadable`];
+  /** 读不出来时另存的副本（还在原处的，和挪开编了号的）；清空全部时一起删，IndexedDB 里改了名的月份在 forget 里删 */
+  function spares() {
+    const out = [];
+    try {
+      for (let i = 0; i < localStorage.length; i += 1) {
+        const k = localStorage.key(i);
+        if (k && SPARE_SLOTS.some((slot) => k === slot || k.startsWith(`${slot}:`))) out.push(k);
+      }
+    } catch (e) {
+      // 存储被禁用时没什么可删的
+    }
+    return out;
+  }
 
   /** 清空全部：用户确认过「清空后找不回来」，读不出来时留下的副本也一起删 */
   function clear() {
-    const used = moved || read(KEY2) != null || read(MONTHS) != null || SPARES.some((k) => read(k) != null);
+    const extra = spares();
+    const used = moved || read(KEY2) != null || read(MONTHS) != null || extra.length > 0;
     drop(KEY);
-    SPARES.forEach(drop);
+    extra.forEach(drop);
     if (used) forget(true);
     lastSig = signature();
   }
@@ -421,13 +451,13 @@
         const q = s.getAllKeys();
         q.onsuccess = () => q.result.filter((k) => !String(k).startsWith(UNREADABLE)).forEach((k) => s.delete(k));
       }),
-      // 月份都改名成 unreadable:YYYY-MM（之前留下的同名副本被换掉，只留一份）
-      stash: () => run('readwrite', (s) => {
+      // 月份都改名成 unreadable:<编号>:YYYY-MM，之前留下的不动
+      stash: (stamp) => run('readwrite', (s) => {
         const q = s.getAllKeys();
         q.onsuccess = () => q.result.filter((k) => !String(k).startsWith(UNREADABLE)).forEach((k) => {
           const g = s.get(k);
           g.onsuccess = () => {
-            s.put(g.result, `${UNREADABLE}${k}`);
+            s.put(g.result, `${UNREADABLE}${stamp}:${k}`);
             s.delete(k);
           };
         });
