@@ -232,7 +232,7 @@
       ui.journalShown = JOURNAL_SHOWN;
       ui.moodMonth = month === ui.today.slice(0, 7) ? '' : month;
       render();
-      if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      if (!app.prefersLessMotion()) {
         app.root.querySelector('.mcal-grid').animate([
           { transform: `translateX(${step * 100}%)` }, { transform: 'none' },
         ], { duration: 200, easing: 'ease-out' });

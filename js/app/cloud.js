@@ -51,10 +51,9 @@
     const ua = navigator.userAgent;
     const os = /iPad/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1) ? 'iPad'
       : /iPhone/.test(ua) ? 'iPhone' : /Android/.test(ua) ? '安卓手机' : /Mac/.test(ua) ? 'Mac' : /Windows/.test(ua) ? 'Windows 电脑' : '电脑';
-    const browser = /MicroMessenger/.test(ua) ? '微信' : /EdgA?\//.test(ua) ? 'Edge' : /Firefox|FxiOS/.test(ua) ? 'Firefox'
+    const browser = app.isWeChat() ? '微信' : /EdgA?\//.test(ua) ? 'Edge' : /Firefox|FxiOS/.test(ua) ? 'Firefox'
       : /CriOS|Chrome/.test(ua) ? 'Chrome' : /Safari/.test(ua) ? 'Safari' : '';
-    const standalone = navigator.standalone === true || window.matchMedia('(display-mode: standalone)').matches;
-    return standalone ? `${os} · 主屏幕` : browser ? `${os} · ${browser}` : os;
+    return app.isStandalone() ? `${os} · 主屏幕` : browser ? `${os} · ${browser}` : os;
   }
 
   function saveDevice(d) {

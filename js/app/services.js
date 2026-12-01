@@ -70,7 +70,7 @@
   // 按钮马上会被重绘掉、所在的弹窗可能马上关掉，所以先记下位置，等这一轮处理完再挂到最上层
   const BURST = ['heart', 'drop', 'heart', 'comb', 'heart', 'drop', 'heart', 'comb', 'heart'];
   function cheer(from) {
-    if (!from || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (!from || app.prefersLessMotion()) return;
     const r = from.getBoundingClientRect();
     if (!r.width && !r.height) return;
     setTimeout(() => {

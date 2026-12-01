@@ -99,7 +99,7 @@
         </div>
       </form>`;
     showDialog(sheetDialog);
-    if (!matchMedia('(pointer: coarse)').matches) document.getElementById('sheet-gl').focus();
+    if (!app.isTouch()) document.getElementById('sheet-gl').focus();
   }
 
   function openUltrasoundSheet(id) {

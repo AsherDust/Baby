@@ -39,7 +39,7 @@
     const turn = commit && Math.abs(offset) >= 50 && !button.disabled;
     const end = turn ? -step * grid.clientWidth : 0;
     grid.style.transform = '';
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (app.prefersLessMotion()) {
       if (turn) button.click();
       return;
     }
@@ -72,7 +72,7 @@
     }
     const limit = drag.grid.clientWidth;
     drag.offset = Math.max(-limit, Math.min(limit, dx));
-    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) drag.grid.style.transform = `translateX(${drag.offset}px)`;
+    if (!app.prefersLessMotion()) drag.grid.style.transform = `translateX(${drag.offset}px)`;
   }
 
   // 只在心情页监听可取消的 touchmove。横向起手后持续阻止原生滚动，
