@@ -1978,6 +1978,10 @@ test('尿布颜色：记的时候和读出来时同一个规则，存下去的�
   eq(back.logs[0].color, b.logs[0].color, '读回来和存下去的一样');
 });
 
+test('生长曲线画到第几天：多画两个月，至少半年，最多两岁', () => {
+  eq([0, 100, 200, 700, 900].map(Bb.growthMaxDay), [183, 183, 261, 730, 730]);
+});
+
 test('底部「宝宝」的红点：过了时间的体检和过了时间的疫苗一样算', () => {
   const b = newborn('2026-01-15');
   const allDone = (today) => BOOKB.vaccines.forEach((v) => {

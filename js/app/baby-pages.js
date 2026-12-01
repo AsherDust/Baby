@@ -457,16 +457,16 @@
     if (!box || !app.state || !kid()) return;
     const b = kid();
     const metric = Bb.METRICS.find((m) => m.id === ui.growthMetric) || Bb.METRICS[0];
-    const maxDay = Math.min(730, Math.max(183, ageNow().days + 61));
+    const maxDay = Bb.growthMaxDay(ageNow().days);
     const points = Bb.growthRows(b, STD).filter((r) => r[metric.id] != null && r.day <= maxDay).map((r) => ({ day: r.day, value: r[metric.id], date: r.date }));
-    const width = Math.max(260, Math.round(box.clientWidth));
+    const { width, height } = app.chartSize(box, 240, 300);
     box.innerHTML = Chart.growth({
       curves: Bb.curves(STD, metric.id, b.sex, maxDay),
       points,
       unit: metric.unit,
       label: `${metric.name}生长曲线`,
       width,
-      height: width < 420 ? 240 : 300,
+      height,
     });
   }
 

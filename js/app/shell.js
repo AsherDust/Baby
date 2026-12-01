@@ -284,7 +284,7 @@
     if (!app.state) return;
     const weightBox = document.getElementById('weight-chart');
     if (weightBox) {
-      const width = Math.max(260, Math.round(weightBox.clientWidth));
+      const { width, height } = app.chartSize(weightBox, 200, 260);
       weightBox.innerHTML = Chart.weight({
         weights: app.state.weights,
         dueDate: app.state.profile.dueDate,
@@ -292,13 +292,12 @@
         plan: app.state.baby ? null : M.gainPlan(app.state.profile),
         today: ui.today,
         width,
-        height: width < 420 ? 200 : 260,
+        height,
       });
     }
     const bpBox = document.getElementById('bp-chart');
     if (bpBox) {
-      const width = Math.max(260, Math.round(bpBox.clientWidth));
-      bpBox.innerHTML = Chart.bp({ records: app.state.bp, width, height: width < 420 ? 180 : 220 });
+      bpBox.innerHTML = Chart.bp({ records: app.state.bp, ...app.chartSize(bpBox, 180, 220) });
     }
     drawGrowth();
     drawTrend();

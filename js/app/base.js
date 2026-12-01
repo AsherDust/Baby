@@ -85,6 +85,11 @@
   const isWeChat = () => /MicroMessenger/i.test(navigator.userAgent);
   const isMobile = () => isIOS() || /Android/i.test(navigator.userAgent);
   const isTouch = () => window.matchMedia('(pointer: coarse)').matches;
+  /** 页面上图表的大小：按放它的框有多宽画，最窄 260；窄屏（<420）用矮一点的高度 */
+  const chartSize = (box, narrowHeight, height) => {
+    const width = Math.max(260, Math.round(box.clientWidth));
+    return { width, height: width < 420 ? narrowHeight : height };
+  };
   /** 系统设了「减弱动态效果」 */
   const prefersLessMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   // iPhone 上在浏览器里（不是从主屏幕图标）打开时，长时间没用的网站数据可能被系统清掉
@@ -154,6 +159,6 @@
   Object.assign(app, {
     root, toastBox, settingsDialog, checkupDialog, medDialog, sheetDialog, DIALOGS, SECTIONS, TABS, SUB_VIEWS, SUB_NAMES, subName,
     WEIGHTS_SHOWN, JOURNAL_SHOWN, BAG_REMIND_FROM, BAG_READY_BY, KICKS_FROM, TERM_FROM, esc, kg, kgDiff, clamp01, num1, minutesText, GAIN_LEVELS, pad2, hhmm, dayTime,
-    notifyPermission, isStandalone, isIOS, isWeChat, isMobile, isTouch, prefersLessMotion, atRisk, ui, storyTexts, afterRender, greeting
+    notifyPermission, isStandalone, isIOS, isWeChat, isMobile, isTouch, prefersLessMotion, chartSize, atRisk, ui, storyTexts, afterRender, greeting
   });
 })();

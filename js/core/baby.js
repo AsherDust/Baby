@@ -693,6 +693,9 @@
     });
   }
 
+  /** 生长曲线画到第几天：比现在多画两个月，至少半年，最多到两岁（WHO 数据到 730 天） */
+  const growthMaxDay = (days) => Math.min(730, Math.max(183, days + 61));
+
   /** 百分位曲线：[{ label, points: [[天, 数值]] }]，画到 maxDay 为止 */
   function curves(std, metric, sex, maxDay) {
     const days = std.days.filter((d) => d <= maxDay);
@@ -1058,6 +1061,7 @@
     growthLevel,
     growthRows,
     curves,
+    growthMaxDay,
     vaccineRows,
     nextVaccine,
     vaccineReminders,

@@ -150,7 +150,7 @@
     const latest = rows[rows.length - 1];
     let growth = '';
     if (latest) {
-      const maxDay = Math.min(730, Math.max(183, age.days + 61));
+      const maxDay = Bb.growthMaxDay(age.days);
       const chart = (metric) => {
         const m = Bb.METRICS.find((x) => x.id === metric);
         const points = rows.filter((r) => r[metric] != null && r.day <= maxDay).map((r) => ({ day: r.day, value: r[metric], date: r.date }));

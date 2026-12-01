@@ -292,12 +292,12 @@
       return { label, value, text: String(value), today };
     });
     const [, name, unit] = TRENDS.find(([id]) => id === metric);
-    const width = Math.max(260, Math.round(box.clientWidth));
+    const { width, height } = app.chartSize(box, 190, 220);
     box.innerHTML = Chart.bars({
       bars,
       band: metric === 'sleep' ? Bb.sleepNeed(ageNow().months) : null,
       width,
-      height: width < 420 ? 190 : 220,
+      height,
       label: `最近 7 天每天的${name}（${unit}）`,
     });
   }
