@@ -210,6 +210,20 @@ iframe.onload = async () => {
     appUi.clearInputs.push('w-date');
     w.Baby.app.render();
     await nav('#/');
+    // 首页待办跟着孕周出现：28 周（第 196 天）起数胎动，32 周（224）起待产包，36 周（252）起待产包标醒目
+    // 日子按这时的预产期现算（前面改过预产期）
+    const todoOn = (days) => {
+      appUi.today = w.Baby.dates.dateAtGestation(w.Baby.app.state.profile.dueDate, days);
+      w.Baby.app.render();
+      const bag = $('.panel-today a[href="#/tools/bag"]');
+      const kicks = $('.panel-today [data-action="start-kicks"], .panel-today a[href="#/tools/kicks"]');
+      return [Boolean(kicks), Boolean(bag), Boolean(bag && bag.closest('.todo-item').querySelector('.todo-icon-alert'))].join();
+    };
+    const seen = [195, 196, 223, 224, 251, 252].map(todoOn);
+    log(seen.join('|') === 'false,false,false|true,false,false|true,false,false|true,true,false|true,true,false|true,true,true',
+      '首页待办：28 周那天起数胎动，32 周那天起待产包，36 周那天起待产包标醒目', seen.join('|'));
+    appUi.today = realToday;
+    w.Baby.app.render();
     log(/^\s*23/.test($('.week-big').textContent) && /明天产检/.test($('.banner').textContent), '首页数据也都在');
 
     // ---- 网页通知：开启、晚上弹明天的产检、弹过的不再弹 ----
