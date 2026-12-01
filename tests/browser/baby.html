@@ -487,6 +487,15 @@ const click = async (sel) => { const el = $(sel); if (!el) throw new Error(`找�
     await nav('#/baby');
     await nav('#/baby/exams');
     log(/有 \d+ 次体检过了时间、没记做过/.test(text($('.remind-strip'))) && !/都做完啦/.test(text($('.remind-strip'))), '剩下的体检都过了时间：说有几次没记，不说都做完了', text($('.remind-strip')));
+    // 一岁多了还一颗牙没记：提示里写的是满几个月，不是代码
+    const realTeeth = live.teeth;
+    const realTooth = live.milestones.tooth;
+    live.teeth = {};
+    delete live.milestones.tooth;
+    await nav('#/baby/growth');
+    log(text($('.baby-teeth .rec-alert')).startsWith(`满 ${w.Baby.babyBook.teethLate} 个月还一颗没长`), '满 13 个月还没长牙：提示写清是满几个月', text($('.baby-teeth .rec-alert')));
+    live.teeth = realTeeth;
+    if (realTooth) live.milestones.tooth = realTooth;
     live.birthDate = realBirth;
     await nav('#/baby');
 

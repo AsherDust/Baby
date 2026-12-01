@@ -126,7 +126,7 @@
           }).join('')}
         </div>
         <p class="teeth-note">${lines.join('；')}。</p>
-        ${sum.late ? '<p class="rec-alert rec-alert-low">满 ${BOOK.teethLate} 个月还一颗没长，体检时问问医生；有的宝宝 1 岁多才长，多半没事。</p>' : ''}
+        ${sum.late ? `<p class="rec-alert rec-alert-low">满 ${BOOK.teethLate} 个月还一颗没长，体检时问问医生；有的宝宝 1 岁多才长，多半没事。</p>` : ''}
         <p class="fineprint">${BOOK.teethTips}萌出时间参考 MSD 诊疗手册，刷牙和看牙按国家卫健委的口腔保健建议。</p>
       </article>`;
   }
