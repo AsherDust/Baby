@@ -22,7 +22,7 @@
       </div>`;
   }
 
-  const STAGE_NAMES = { pre: '孕前', early: '孕早期', mid: '孕中期', late: '孕晚期', post: '产后' };
+  const STAGE_NAMES = { pre: '孕前', early: D.TRIMESTER_NAMES[1], mid: D.TRIMESTER_NAMES[2], late: D.TRIMESTER_NAMES[3], post: '产后' };
   const WEEK_HEAD = ['一', '二', '三', '四', '五', '六', '日'];
 
   /** 月历覆盖心情记录和产检日程，初次打开仍显示本月。 */

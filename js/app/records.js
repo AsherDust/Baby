@@ -120,7 +120,7 @@
 
     let summary = '';
     if (focus) {
-      const ranges = { t1: '1–13 周', t2: '14–27 周', t3: '28 周起' };
+      const ranges = Object.fromEntries(D.TRIMESTERS.map((t) => [`t${t.n}`, t.weeks]));
       const names = [...new Set(shown.map((r) => r.med.name))];
       summary = `<p class="med-summary">${focus.name}${ranges[focus.id] ? `（${ranges[focus.id]}）` : ''}吃过 ${names.length} 样：${names.map(esc).join('、')}</p>`;
     }

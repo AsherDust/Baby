@@ -61,7 +61,7 @@
 
   function viewWeek(ga, due, today) {
     const left = D.diffDays(today, due);
-    const segments = [[0, 98, '孕早期'], [98, 196, '孕中期'], [196, 280, '孕晚期']];
+    const segments = D.TRIMESTERS.map((t) => [t.from, t.to, t.name]);
     const pct = clamp01(ga.days / D.PREGNANCY_DAYS) * 100;
     let countdown = `还有 <b>${left}</b> 天见面`;
     if (left === 0) countdown = '<b>就是今天</b>';

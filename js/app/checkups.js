@@ -80,7 +80,6 @@
     const groups = [1, 2, 3]
       .map((t) => ({ t, rows: rows.filter((r) => D.trimester(r.status.ga) === t) }))
       .filter((g) => g.rows.length);
-    const ranges = { 1: '1–13 周', 2: '14–27 周', 3: '28 周起' };
 
     return `
       <article class="card card-checkups">
@@ -103,7 +102,7 @@
         <div class="timeline">
           ${groups.map((g) => `
             <section class="tl-group">
-              <h3 class="tl-title">${D.TRIMESTER_NAMES[g.t]}<small>${ranges[g.t]}</small></h3>
+              <h3 class="tl-title">${D.TRIMESTER_NAMES[g.t]}<small>${D.TRIMESTERS[g.t - 1].weeks}</small></h3>
               <ol class="tl-list">${g.rows.map((r) => viewCheckupRow(r, next !== null && r.ck.id === next.ck.id, today)).join('')}</ol>
             </section>`).join('')}
         </div>

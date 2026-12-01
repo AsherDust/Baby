@@ -25,9 +25,7 @@
   // 用药回顾按这几个阶段看；from/to 是孕龄天数，左闭右开
   const MED_STAGES = [
     { id: 'pre', name: '孕前', from: -Infinity, to: 0 },
-    { id: 't1', name: D.TRIMESTER_NAMES[1], from: 0, to: 98 },
-    { id: 't2', name: D.TRIMESTER_NAMES[2], from: 98, to: 196 },
-    { id: 't3', name: D.TRIMESTER_NAMES[3], from: 196, to: Infinity },
+    ...D.TRIMESTERS.map((t) => ({ id: `t${t.n}`, name: t.name, from: t.from, to: t.n === 3 ? Infinity : t.to })),
   ];
 
   // 数胎动：一次数 1 小时，5 分钟内连续的胎动算 1 次
@@ -475,7 +473,8 @@
    */
   function gainRange(plan, days) {
     const [e0, e1] = C.EARLY_GAIN;
-    const t = Math.min(1, Math.max(0, (days / 7 - 14) / 26));
+    const from = D.TRIMESTERS[1].from;
+    const t = Math.min(1, Math.max(0, (days - from) / (D.PREGNANCY_DAYS - from)));
     return [round2(e0 + (plan.total[0] - e0) * t), round2(e1 + (plan.total[1] - e1) * t)];
   }
 

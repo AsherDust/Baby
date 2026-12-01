@@ -36,6 +36,16 @@ const DUE = '2027-01-29';
 
 // ---------- dates ----------
 
+test('孕早、中、晚期只在 D.TRIMESTERS 一处定义：分段、名字、周数文案对得上', () => {
+  eq(D.TRIMESTERS.map((t) => [t.from, t.to]), [[0, 98], [98, 196], [196, 280]]);
+  for (let d = 0; d < 300; d += 1) {
+    const t = D.TRIMESTERS.find((x) => d >= x.from && (d < x.to || x.n === 3));
+    if (D.trimester(d) !== t.n) throw new Error(`第 ${d} 天分错了`);
+  }
+  eq(D.TRIMESTERS.map((t) => t.weeks), [`1–${98 / 7 - 1} 周`, `14–${196 / 7 - 1} 周`, '28 周起'], '周数文案和天数一致');
+  eq(D.TRIMESTER_NAMES, { 1: '孕早期', 2: '孕中期', 3: '孕晚期' });
+});
+
 test('isISODate 能识别闰年和非法日期', () => {
   eq(D.isISODate('2028-02-29'), true);
   eq(D.isISODate('2026-02-29'), false);

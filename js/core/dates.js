@@ -72,14 +72,24 @@
     return addDays(lmpFromDue(due), days);
   }
 
+  /**
+   * 孕早、中、晚期：from/to 是孕龄天数，左闭右开（孕晚期画到预产期）；weeks 是给人看的周数范围。
+   * 分界、名字都只在这里写，别处从这里拿
+   */
+  const TRIMESTERS = [
+    { n: 1, name: '孕早期', from: 0, to: 14 * 7, weeks: '1–13 周' },
+    { n: 2, name: '孕中期', from: 14 * 7, to: 28 * 7, weeks: '14–27 周' },
+    { n: 3, name: '孕晚期', from: 28 * 7, to: PREGNANCY_DAYS, weeks: '28 周起' },
+  ];
+
   /** 1 孕早期（<14 周），2 孕中期（14–27⁺⁶ 周），3 孕晚期（≥28 周） */
   function trimester(days) {
-    if (days < 98) return 1;
-    if (days < 196) return 2;
+    if (days < TRIMESTERS[1].from) return 1;
+    if (days < TRIMESTERS[2].from) return 2;
     return 3;
   }
 
-  const TRIMESTER_NAMES = { 1: '孕早期', 2: '孕中期', 3: '孕晚期' };
+  const TRIMESTER_NAMES = Object.fromEntries(TRIMESTERS.map((t) => [t.n, t.name]));
 
   /** 24⁺³ 这样的紧凑写法，整周时只写周数 */
   function formatGA(days) {
@@ -121,6 +131,7 @@
 
   Baby.dates = {
     PREGNANCY_DAYS,
+    TRIMESTERS,
     TRIMESTER_NAMES,
     isISODate,
     localISO,
