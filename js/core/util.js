@@ -15,7 +15,10 @@
     const t = String(s ?? '').trim().replace(/[,，]/, '.');
     return /^\d{1,3}(\.\d{1,2})?$/.test(t) ? Number(t) : null;
   };
-  /** 数字或者用户填的字（逗号当小数点）；认不出来是 NaN */
+  /**
+   * 数字或者用户填的字（逗号当小数点）；认不出来是 NaN。空的（''、null）是 0，和 Number() 一样：
+   * 要区分「没填」的先用 isBlank（表单都这么做）；读旧记录时空着的一边当 0，记录不会被丢掉
+   */
   const toNumber = (v) => (typeof v === 'number' ? v : Number(String(v ?? '').trim().replace(/[,，]/, '.')));
   const newId = (prefix) => `${prefix}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
   const byStart = (a, b) => a.start - b.start;

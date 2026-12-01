@@ -73,6 +73,19 @@ test('孕期跨过闰年的 2 月 29 日：预产期、孕周、某个孕周的�
   eq(D.dateAtGestation(due, 120), '2028-02-29');
 });
 
+test('util 的小工具', () => {
+  const U = globalThis.Baby.util;
+  eq([U.pad(3), U.pad(12), U.text('  ab  ', 1), U.text(5, 3), U.isBlank(' '), U.isBlank(0), U.isBlank(null)], ['03', '12', 'a', '', true, false, true]);
+  eq([U.isClock('23:59'), U.isClock('24:00'), U.isClock('9:00'), U.isTime(1), U.isTime(0), U.isTime(NaN)], [true, false, false, true, false, false]);
+  eq([U.toNumber('5,5'), U.toNumber(' 7 '), U.toNumber(3), Number.isNaN(U.toNumber('abc')), U.toNumber(''), U.toNumber(null)], [5.5, 7, 3, true, 0, 0], '空的是 0：要区分没填先用 isBlank');
+  eq([U.decimal('5.25'), U.decimal('5，2'), U.decimal('1e1'), U.decimal('5.255'), U.decimal('')], [5.25, 5.2, null, null, null]);
+  eq([U.hash('abc'), U.hash('')], [440920331, 2166136261], 'FNV-1a');
+  ok(/^x-[0-9a-z]+$/.test(U.newId('x')) && U.newId('x') !== U.newId('x'), '编号带前缀，每次不同');
+  const list = [1, 3];
+  U.putBack(list, 1, 2);
+  eq([list, [{ date: '2026-02-01' }, { date: '2026-01-01' }].sort(U.byDate).map((x) => x.date)], [[1, 2, 3], ['2026-01-01', '2026-02-01']]);
+});
+
 test('isISODate 能识别闰年和非法日期', () => {
   eq(D.isISODate('2028-02-29'), true);
   eq(D.isISODate('2026-02-29'), false);
