@@ -574,8 +574,11 @@ const sinceCalls = () => {
     w.Storage.prototype.setItem = realSet;
     log(/手机存储满了，云端的新记录没存上/.test(said(res)) && !w.Baby.app.state.weights.some((x) => x.date === '2026-10-11'),
       '存储满了存不下拉下来的：照实说，页面上也先不显示', said(res));
+    w.Baby.app.ui.noiseOn = { until: null };
     res = await sync();
     log(res.ok && state().weights.some((x) => x.date === '2026-10-11') && /合进来了：加了 1 条/.test(toastText()), '有地方了再同步：合进来，说加了几条', toastText());
+    log(w.Baby.app.ui.noiseOn !== null, '云端合进来新记录：正在放的哄睡声音不会被停掉');
+    w.Baby.app.stopNoise();
 
     // ---- 一直被别的手机抢先：试 4 次就停下 ----
     w.Baby.model.upsertWeight(w.Baby.app.state, TODAY, 56.95);

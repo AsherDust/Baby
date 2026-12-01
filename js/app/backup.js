@@ -110,7 +110,7 @@
       const r = Mg.merge(app.state, ui.mergePending);
       const before = app.state;
       // 存不下时 persist 已经提示过了，记录退回合并之前的，还可以再点一次
-      if (!app.replaceState(r.state)) return;
+      if (!app.replaceState(r.state, { merged: true })) return;
       ui.mergePending = null;
       closeDialog(sheetDialog);
       render();

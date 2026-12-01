@@ -327,7 +327,11 @@ save(seed);
     w.Storage.prototype.setItem = realSetItem;
     log(w.Baby.app.state.weights.length === 1 && state().weights.length === 1 && sheet().open && /没保存成功/.test(toastText()),
       '合并时存不下：提示没保存成功，页面上的记录也退回合并之前，还可以再点一次', `内存 ${w.Baby.app.state.weights.length} 存储 ${state().weights.length} 面板 ${sheet().open} ${toastText()}`);
+    const ui = w.Baby.app.ui;
+    ui.noiseOn = { until: null };
     await closeSheet();
+    log(ui.noiseOn !== null, '合并家人的记录：正在放的哄睡声音不会被停掉');
+    w.Baby.app.stopNoise();
     log(state().weights.length === 2 && state().journal.length === 1 && /合并好了，加了 2 条/.test(toastText()) && $('#toast [data-action="undo"]'),
       '合并后两边的都在，可以撤销', toastText());
     $('#toast [data-action="undo"]').click();
