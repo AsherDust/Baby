@@ -174,14 +174,9 @@
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b) || JSON.stringify(canon(a)) === JSON.stringify(canon(b));
 
   /** 内容的指纹（FNV-1a，8 位十六进制） */
+  // 删过的标记里存着这个指纹，算法一变以前的标记就都认不出来了：只能是 util.hash（FNV-1a）的 8 位十六进制
   function sign(item) {
-    const s = JSON.stringify(canon(item));
-    let h = 2166136261;
-    for (let i = 0; i < s.length; i += 1) {
-      h ^= s.charCodeAt(i);
-      h = Math.imul(h, 16777619);
-    }
-    return (h >>> 0).toString(16).padStart(8, '0');
+    return Baby.util.hash(JSON.stringify(canon(item))).toString(16).padStart(8, '0');
   }
 
   // 多了先丢最早的

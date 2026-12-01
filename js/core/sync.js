@@ -8,7 +8,10 @@
   const LOGS = /^logs-\d{4}-\d{2}\.json$/;
   const isPart = (name) => name === MAIN || LOGS.test(name);
 
-  /** 明文的指纹（cyrb53），用来判断这个文件要不要重新传 */
+  /**
+   * 明文的指纹（cyrb53，53 位），用来判断这个文件要不要重新传。不用 util.hash（32 位）：整个文件更容易撞，
+   * 撞了就漏传；而且每台手机都存着上次传过的指纹，换算法会让所有文件重新传一遍
+   */
   function hash(text) {
     let h1 = 0xdeadbeef;
     let h2 = 0x41c6ce57;

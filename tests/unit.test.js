@@ -46,6 +46,12 @@ test('孕早、中、晚期只在 D.TRIMESTERS 一处定义：分段、名字、
   eq(D.TRIMESTER_NAMES, { 1: '孕早期', 2: '孕中期', 3: '孕晚期' });
 });
 
+test('删过的标记里的指纹算法不能变：以前存下的标记要还认得', () => {
+  const Mg = globalThis.Baby.merge;
+  eq([Mg.sign({ a: 1, b: '中文' }), Mg.sign({ id: 'w', kg: 52.5, date: '2026-10-12' }), Mg.sign([]), Mg.sign({ text: '😀长一点的文字'.repeat(20) })],
+    ['1e75de4d', 'af9bab13', '741638a5', 'c994f51e']);
+});
+
 test('记「删过」用的标签都在合并的表里：写错一个字，删除就同步不过去', () => {
   const Mg = globalThis.Baby.merge;
   const used = [];
