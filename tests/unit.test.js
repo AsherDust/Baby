@@ -644,6 +644,22 @@ test('数胎动的边界：正好 3 次算正常，满 59 分钟算数满了，5
   eq([r[3].baseline, r[3].verdict], [10, 'ok'], '正好是基线的一半（5 次）不算减少');
 });
 
+test('宫缩 5-1-1 的边界：持续 45 分钟、平均间隔 5.5 分钟、平均 45 秒都正好算；超过 5 分钟的不算', () => {
+  const t0 = Date.UTC(2026, 9, 12, 10);
+  // count 次，每次隔 gapMin 分钟、持续 sec 秒；看最后一次结束时的统计
+  const series = (count, gapMin, sec) => {
+    const contractions = Array.from({ length: count }, (_, i) => ({ id: `q${i}`, start: t0 + i * gapMin * 60000, end: t0 + i * gapMin * 60000 + sec * 1000 }));
+    const last = contractions[contractions.length - 1];
+    return M.contractionStats({ ...M.createState({ dueDate: DUE }), contractions }, last.end);
+  };
+  eq([series(10, 5, 45).level, series(10, 5, 44).level], ['go', 'watch'], '平均 45 秒算，44 秒不算');
+  eq([series(10, 5.5, 50).avgInterval, series(10, 5.5, 50).level, series(10, 5.6, 50).level], [5.5, 'go', 'watch'], '平均间隔 5.5 分钟算，5.6 不算');
+  eq([series(10, 5, 50).level, series(9, 5.5, 50).level], ['go', 'watch'], '从第一次到最后一次满 45 分钟才算：10 次隔 5 分钟正好 45 分钟，9 次隔 5.5 分钟只有 44 分钟');
+  const s = M.createState({ dueDate: DUE });
+  s.contractions = [{ id: 'a', start: t0, end: t0 + 300000 }, { id: 'b', start: t0 + 600000, end: t0 + 900001 }];
+  eq(M.contractionStats(s, t0 + 1000000).count, 1, '正好 5 分钟的还算，再长一点多半是忘了点结束');
+});
+
 // ---------- model：血压 ----------
 
 const bp = (over = {}) => ({ date: '2026-10-12', time: '08:30', sys: '118', dia: '76', pulse: '', note: '', ...over });
