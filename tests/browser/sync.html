@@ -1,17 +1,12 @@
 <!doctype html><meta charset="utf-8"><body><pre id="out">RUNNING</pre>
 <script src="guard.js"></script>
+<script src="kit.js"></script>
 <script src="load-core.js"></script>
 <script src="scenes.js"></script>
 <script>
 // 云同步：用内存里假的 GitHub（实现用到的那几个接口），妈妈、爸爸两台手机轮流打开同步
 localStorage.clear();
-const out = [];
-const log = (ok, name, extra = '') => {
-  out.push(`${ok ? 'PASS' : 'FAIL'} ${name}${extra && !ok ? ` — ${extra}` : ''}`);
-  document.getElementById('out').textContent = `RUNNING\n${out.join('\n')}`;
-};
 const TODAY = '2026-10-12';
-const KEY = 'honey-pot:v1';
 const CLOUD = `${KEY}:cloud`;
 const PENDING = `${Baby.storage.KEY2}:pending`;
 const TOKEN = 'github_pat_good';
@@ -174,7 +169,6 @@ const open = async (scene, snap = null, { useIndexedDB = false } = {}) => {
 };
 const $ = (s) => d.querySelector(s);
 const text = (s) => ($(s) ? $(s).textContent.replace(/\s+/g, ' ').trim() : '');
-const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 // 等同步走完：每一步让虚拟时间走 5 毫秒（防抖、超时这些定时器才会到点），
 // 再发一个真的网络请求（请求没回来时虚拟时间停着），给加密、压缩这些真的异步留出真实的时间
 const until = async (cond) => {
@@ -214,7 +208,6 @@ async function holdMonthReads(month) {
 const state = () => JSON.parse(localStorage.getItem(KEY));
 const cloud = () => JSON.parse(localStorage.getItem(CLOUD));
 const status = () => w.Baby.app.cloud.status.state;
-const toastText = () => d.getElementById('toast').textContent.replace(/\s+/g, ' ').trim();
 const settled = () => until(() => !['syncing', 'pending'].includes(status()));
 const remote = (name) => repo.blobs.get(repo.files()[`honey-pot/${name}`]);
 const names = () => Object.keys(repo.files()).sort();

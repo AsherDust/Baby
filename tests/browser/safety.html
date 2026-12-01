@@ -1,17 +1,12 @@
 <!doctype html><meta charset="utf-8"><body><pre id="out">RUNNING</pre>
 <script src="guard.js"></script>
+<script src="kit.js"></script>
 <script src="load-core.js"></script>
 <script>
 // 数据安全：备份提醒、导出（下载 / 分享面板）、iPhone 加到主屏幕提示、新版本提示、开始页导入、申请长期保存
 localStorage.clear();
-const out = [];
-const log = (ok, name, extra = '') => {
-  out.push(`${ok ? 'PASS' : 'FAIL'} ${name}${extra && !ok ? ` — ${extra}` : ''}`);
-  document.getElementById('out').textContent = `RUNNING\n${out.join('\n')}`;
-};
 const TODAY = '2026-10-12';
 const APP = `../../index.html?noidb&today=${TODAY}`;
-const KEY = 'honey-pot:v1';
 const iframe = document.createElement('iframe');
 iframe.style.cssText = 'width:390px;height:844px';
 document.body.appendChild(iframe);
@@ -32,10 +27,8 @@ function bind() {
 }
 const $ = (s) => d.querySelector(s);
 const text = (s) => ($(s) ? $(s).textContent.replace(/\s+/g, ' ').trim() : '');
-const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const state = () => JSON.parse(localStorage.getItem(KEY));
 const save = (s) => localStorage.setItem(KEY, JSON.stringify(s));
-const toastText = () => d.getElementById('toast').textContent.replace(/\s+/g, ' ').trim();
 const open = (src) => new Promise((r) => { iframe.onload = r; iframe.src = `${src}&n=${Math.random()}`; }).then(bind);
 // app 每次渲染都现查设备类型；改完数据或设备再让它重新读一遍、重画
 // 存储改过的按别的标签页改了读一遍；只是换了环境（假装成 iPhone 之类）的直接重画

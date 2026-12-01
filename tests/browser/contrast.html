@@ -1,24 +1,18 @@
 <!doctype html><meta charset="utf-8"><body><pre id="out">RUNNING</pre>
 <script src="guard.js"></script>
+<script src="kit.js"></script>
 <script src="load-core.js"></script>
 <script src="scenes.js"></script>
 <script>
 // 文字和背景的对比度：每一页和几个弹出面板都查一遍，太淡的列出来。
 // run.sh 里的 contrast:dark 让浏览器按深色模式再跑一遍。
-const out = [];
-const log = (ok, name, extra = '') => {
-  out.push(`${ok ? 'PASS' : 'FAIL'} ${name}${extra && !ok ? ` — ${extra}` : ''}`);
-  document.getElementById('out').textContent = `RUNNING\n${out.join('\n')}`;
-};
 const TODAY = '2026-10-12';
-const KEY = 'honey-pot:v1';
 const DARK = matchMedia('(prefers-color-scheme: dark)').matches;
 const MIN_RATIO = 3;
 const iframe = document.createElement('iframe');
 iframe.style.cssText = 'width:390px;height:844px';
 document.body.appendChild(iframe);
 let w, d;
-const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 // extra：再往本地存储里放几项，例如云同步的设置。
 // 先把页面关掉再动本地存储：旧页面收到 storage 事件会关弹窗、退历史，可能把新页面的加载顶掉
 const open = async (scene, route, extra = {}) => {

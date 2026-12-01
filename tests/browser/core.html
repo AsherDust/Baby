@@ -1,9 +1,8 @@
 <!doctype html><meta charset="utf-8"><body><pre id="out">RUNNING</pre>
 <script src="guard.js"></script>
+<script src="kit.js"></script>
 <script>
 localStorage.clear();
-const out = [];
-const log = (ok, name, extra = '') => out.push(`${ok ? 'PASS' : 'FAIL'} ${name}${extra && !ok ? ` — ${extra}` : ''}`);
 const iframe = document.createElement('iframe');
 iframe.style.cssText = 'width:1280px;height:900px';
 iframe.src = '../../index.html?noidb&today=2026-10-12';
@@ -25,15 +24,13 @@ function bind() {
 }
 const $ = (s) => d.querySelector(s);
 const $$ = (s) => [...d.querySelectorAll(s)];
-const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 // 先等一下，让关弹窗时的 history.back() 走完，再换页
 const nav = async (hash) => {
   await wait(40);
   if (w.location.hash === hash) return;
   await new Promise((r) => { w.addEventListener('hashchange', () => r(), { once: true }); w.location.hash = hash; });
 };
-const state = () => JSON.parse(w.localStorage.getItem('honey-pot:v1'));
-const toastText = () => d.getElementById('toast').textContent;
+const state = () => JSON.parse(w.localStorage.getItem(KEY));
 
 iframe.onload = async () => {
   bind();
@@ -296,20 +293,20 @@ iframe.onload = async () => {
     await nav('#/');
 
     // ---- 别的标签页清空了全部数据：这边关掉面板，回到开始页 ----
-    const saved = localStorage.getItem('honey-pot:v1');
+    const saved = localStorage.getItem(KEY);
     $('[data-action="open-settings"]').click();
     const gone = new Promise((r) => w.addEventListener('storage', () => setTimeout(r, 0), { once: true }));
-    localStorage.removeItem('honey-pot:v1');
+    localStorage.removeItem(KEY);
     await gone;
     log(!d.getElementById('settings-dialog').open && $('form[data-form="onboard"]'), '别的标签页清空了数据：这边关掉面板，回到开始页');
     const back = new Promise((r) => w.addEventListener('storage', () => setTimeout(r, 0), { once: true }));
-    localStorage.setItem('honey-pot:v1', saved);
+    localStorage.setItem(KEY, saved);
     await back;
     await nav('#/');
 
     $('[data-action="open-settings"]').click();
     d.getElementById('settings-dialog').querySelector('[data-action="clear-all"]').click();
-    log(!!$('form[data-form="onboard"]') && !w.localStorage.getItem('honey-pot:v1'), '清空数据回到引导页');
+    log(!!$('form[data-form="onboard"]') && !w.localStorage.getItem(KEY), '清空数据回到引导页');
   } catch (e) {
     log(false, '脚本异常', `${e.message}\n${e.stack}`);
   }

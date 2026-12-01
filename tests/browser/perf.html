@@ -1,14 +1,12 @@
 <!doctype html><html><head><meta charset="utf-8"></head><body><pre id="out">RUNNING</pre>
 <script src="guard.js"></script>
+<script src="kit.js"></script>
 <script src="load-core.js"></script>
 <script>
 // 记录很多的时候读写、各页重画、云同步要多久：孕期记满一整个孕期，宝宝记了两年日常。
 // 每项有个宽松的上限（平时的十倍左右），超了才算没通过；测得的数字 run.sh 会列出来。
 // 计时放在同一个任务里一口气测完：无头 Chrome 的虚拟时间里，换个任务 performance.now() 就不走了
 const { model: M, baby: Bb, dates: D, storage: S, sync: Sy, merge: Mg } = Baby;
-const out = [];
-const show = (head = 'RUNNING') => { document.getElementById('out').textContent = `${head}\n${out.join('\n')}`; };
-const log = (ok, name, extra = '') => { out.push(`${ok ? 'PASS' : 'FAIL'} ${name}${extra && !ok ? ` — ${extra}` : ''}`); show(); };
 const note = (text) => { out.push(`NOTE ${text}`); show(); };
 // 每次单独计时取中位数：写 localStorage、垃圾回收偶尔会卡一下，平均数会被这一次拉高
 const time = (fn, runs = 5) => {
