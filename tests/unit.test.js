@@ -2040,6 +2040,21 @@ test('生长记录撤销：放回去按日期排好，同一天的换成原来�
   eq(b.growth.filter((g) => g.date === '2026-02-15').map((g) => g.weight), [4.3], '同一天只留一条');
 });
 
+test('夏令时那天（23 或 25 小时）：按天算的睡觉、汇总都按真实的时长（run.sh 会在伦敦时区再跑一遍）', () => {
+  const b = newborn('2026-09-01');
+  const MIN = 60000;
+  // 欧洲 2026-10-25 凌晨拨回一小时（这天 25 小时），2026-03-29 拨快一小时（这天 23 小时）；在不用夏令时的时区都是 24 小时
+  const dayLen = (iso) => (Bb.dayStart(D.addDays(iso, 1)) - Bb.dayStart(iso)) / MIN;
+  ok([dayLen('2026-10-25'), dayLen('2026-03-29')].every((n) => [23 * 60, 24 * 60, 25 * 60].includes(n)), '一天是 23、24 或 25 小时');
+  b.logs = [{ id: 'sl-a', type: 'sleep', start: Bb.msAt('2026-10-24', '20:00'), end: Bb.msAt('2026-10-25', '10:00'), note: '' }];
+  const now = Bb.msAt('2026-10-26', '12:00');
+  const morning = (Bb.msAt('2026-10-25', '10:00') - Bb.dayStart('2026-10-25')) / MIN;
+  eq(Bb.daySummary(b, '2026-10-25', now).sleepMin, morning, '跨过零点的觉：这天只算零点以后真实睡了多久');
+  eq(Bb.daySummary(b, '2026-10-24', now).sleepMin, (Bb.dayStart('2026-10-25') - Bb.msAt('2026-10-24', '20:00')) / MIN, '前一天算零点以前的');
+  b.logs = [{ id: 'sl-b', type: 'sleep', start: Bb.dayStart('2026-03-28') + 12 * 3600000, end: Bb.dayStart('2026-03-30') + 3600000, note: '' }];
+  eq(Bb.daySummary(b, '2026-03-29', Bb.msAt('2026-04-01', '12:00')).sleepMin, dayLen('2026-03-29'), '这一天一直在睡：就是这一天的长度（拨快的那天是 23 小时）');
+});
+
 test('生长曲线画到第几天：多画两个月，至少半年，最多两岁', () => {
   eq([0, 100, 200, 700, 900].map(Bb.growthMaxDay), [183, 183, 261, 730, 730]);
 });
