@@ -3079,6 +3079,19 @@ test('合并：改过的时间最多记 3000 条，多了丢最早的', () => {
   eq([Object.keys(out).length, 'weight:k0' in out, 'weight:k3004' in out, 'weight:k2999' in out], [3000, true, false, true]);
 });
 
+test('合并：时钟快了的手机记的改动时间，超过 1 天就不信；半年以前的也不留', () => {
+  const now = Date.UTC(2026, 9, 12, 12);
+  const DAY = 86400000;
+  const out = Mg.cleanEdits({
+    'weight:soon': now + DAY,
+    'weight:ahead': now + DAY + 1,
+    'weight:old': now - 180 * DAY,
+    'weight:older': now - 180 * DAY - 1,
+    'weight:bad': 'x',
+  }, now);
+  eq(Object.keys(out).sort(), ['weight:old', 'weight:soon'], '快 1 天以内照留（时区、手机时间差一点），再快就丢掉；正好半年还留');
+});
+
 test('合并：老格式的删除标记只记了哪天，按那天零点算', () => {
   const base = () => {
     const s = viaFile(M.createState({ dueDate: DUE }));
