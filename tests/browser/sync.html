@@ -265,6 +265,12 @@ const sinceCalls = () => {
     log(/不能有空格/.test(formError()), '全角空格也不行', formError());
     fill({ password: PASSWORD, confirm: '蜜罐honey2026' });
     log(/两次输的密码不一样/.test(formError()), '两次密码不一样时提示', formError());
+    // 不是 https 打开的（没有 crypto.subtle）：连不了，说清楚为什么
+    Object.defineProperty(w.crypto, 'subtle', { value: undefined, configurable: true });
+    fill({ repo: 'AsherDust/BabySync', token: TOKEN, password: PASSWORD, confirm: PASSWORD });
+    await until(() => /https/.test(formError()));
+    delete w.crypto.subtle;
+    log(/要在 https 的网址下用/.test(formError()) && setupOpen() && !w.Baby.app.cloudOn(), '浏览器不给加密（不是 https）：提示要用 https 打开，不连', formError());
     fill({ repo: 'https://github.com/AsherDust/BabySync', token: 'github_pat_bad', password: PASSWORD, confirm: PASSWORD });
     await until(() => /Token/.test(formError()));
     log(/Token 不对/.test(formError()) && setupOpen(), 'Token 不对时在面板里提示', formError());
@@ -542,14 +548,15 @@ const sinceCalls = () => {
 
     // ---- 以后的版本：内置的产检、待产包只存编号，不带说明文字 ----
     // 照 cloud.js 的格式加密，当成别的手机传上去的
-    const sealAs = async (name, plain) => {
+    const sealAs = async (name, plain, { zip = true } = {}) => {
       const c = cloud();
       const bin64 = (b) => { let s = ''; b.forEach((x) => { s += String.fromCharCode(x); }); return btoa(s); };
-      const zipped = new Uint8Array(await new Response(new Blob([enc.encode(plain)]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer());
+      // 老的 iPhone 没有 CompressionStream：传上去的是没压缩的（zip: null）
+      const zipped = zip ? new Uint8Array(await new Response(new Blob([enc.encode(plain)]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer()) : enc.encode(plain);
       const key = await crypto.subtle.importKey('raw', Uint8Array.from(atob(c.key), (ch) => ch.charCodeAt(0)), 'AES-GCM', false, ['encrypt']);
       const iv = crypto.getRandomValues(new Uint8Array(12));
       const data = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: enc.encode(name) }, key, zipped));
-      return JSON.stringify({ app: 'honey-pot', v: 1, kdf: { name: 'PBKDF2', hash: 'SHA-256', iter: c.iter, salt: c.salt }, cipher: 'AES-GCM', iv: bin64(iv), zip: 'gzip', data: bin64(data) });
+      return JSON.stringify({ app: 'honey-pot', v: 1, kdf: { name: 'PBKDF2', hash: 'SHA-256', iter: c.iter, salt: c.salt }, cipher: 'AES-GCM', iv: bin64(iv), zip: zip ? 'gzip' : null, data: bin64(data) });
     };
     const slimMain = w.Baby.model.slim(JSON.parse(w.Baby.sync.split(w.Baby.app.state)['main.json']));
     log(!w.Baby.app.state.checkups.find((c) => c.id === 'w41').done && !w.Baby.app.state.bag.find((b) => b.id === 'diapers').done, '41 周产检、纸尿裤这台还没勾');
@@ -563,6 +570,14 @@ const sinceCalls = () => {
     log(res.ok && w41.done && w41.title === '41 周产检' && /引产/.test(w41.items.join()) && w41.target === 287 && diapers.done && diapers.name === '新生儿纸尿裤',
       '云端只存了编号：说明文字照常有，对方勾的合进来', JSON.stringify(w41));
     log(!calls().some((c) => c.method === 'PATCH'), '和云端的只是写法不同：不再传一次', calls().map((c) => `${c.method} ${c.path}`).join());
+
+    // 别的手机（老 iPhone）传上来的是没压缩的文件：照样解开、合进来
+    const plainMain = w.Baby.model.slim(JSON.parse(w.Baby.sync.split(w.Baby.app.state)['main.json']));
+    plainMain.bag.find((b) => b.id === 'wipes').done = true;
+    await repo.commitOther('honey-pot/main.json', await sealAs('main.json', JSON.stringify(plainMain), { zip: false }));
+    log(JSON.parse(remote('main.json')).zip === null, '云端这份没压缩');
+    res = await sync();
+    log(res.ok && w.Baby.app.state.bag.find((b) => b.id === 'wipes').done, '没压缩的文件照样解开，对方勾的合进来', said(res));
     log(state().checkups.find((c) => c.id === 'w41').title === '41 周产检' && state().bag.find((b) => b.id === 'diapers').name === '新生儿纸尿裤',
       '这台存的还是带说明文字的写法，没更新的旧版本也读得懂');
 
