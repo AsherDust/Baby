@@ -1,7 +1,7 @@
 (function () {
   'use strict';
   // 「就诊小结」：给医生看的一页，能打印、能存成 PDF。
-  // 孕期是体重、血压、血糖、用药、B 超和产检；宝宝出生后是生长、最近 7 天吃睡拉、体温用药、疫苗体检和辅食反应
+  // 孕期是体重、血压、血糖、用药补剂、最近一次 B 超，再加下一次产检、最近两周心情低落了几天（有的话）；宝宝出生后是生长、最近 7 天吃睡拉、体温用药、疫苗体检和辅食反应
   const {
     dates: D, content: C, model: M, chart: Chart, baby: Bb, babyBook: BB, babyFood: FOOD, growthStandard: STD, journal: J, art: A, app,
   } = globalThis.Baby;
