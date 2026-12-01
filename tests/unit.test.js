@@ -2109,6 +2109,22 @@ test('哄睡声音：四种都在 -1～1、最响 0.9，同一个种子一样；
     ['RIFF', 'WAVE', 'data', 22050, 8, 16384, -32767, 32767, 52]);
 });
 
+test('存奶的边界：冷冻剩 14 天算快到期；冻了快 3 个月才解冻的，按冷冻的期限算；删掉留下标记', () => {
+  const b = newborn('2026-09-01');
+  const DAY = 86400000;
+  const at = tAt('2026-10-12', '08:00');
+  const bag = Bb.addStash(b, { ml: 80, at, place: 'freezer' });
+  const row = (now) => Bb.stashRows(b, now)[0];
+  eq([row(at + 76 * DAY - 1).status, row(at + 76 * DAY).status], ['ok', 'soon'], '冷冻 3 个月，剩 14 天时算快到期');
+  Bb.thawStash(b, bag.id, at + 89.5 * DAY);
+  const r = row(at + 89.5 * DAY);
+  eq([r.kind, r.until, r.status], ['thawed', at + 90 * DAY, 'ok'], '冻了 89.5 天才解冻：到冷冻的 90 天就算过期，不是再给 24 小时');
+  eq([row(at + 90 * DAY - 6 * 3600000).status, row(at + 90 * DAY).status], ['soon', 'expired'], '解冻的剩 6 小时算快到期，到点过期');
+  const removed = Bb.removeStash(b, bag.id);
+  eq([removed.index, b.stash.length, Object.keys(b.removed).includes(`stash:${bag.id}`)], [0, 0, true], '删掉了，记下删过的标记，别的手机同步时不会带回来');
+  eq(Bb.removeStash(b, bag.id), null, '已经没有了：不报错');
+});
+
 test('吸奶和存奶：冷藏 2 天、冷冻 3 个月、解冻后 24 小时；快到期和过期；用掉记成一次母乳瓶喂', () => {
   const b = newborn('2026-09-01');
   const at = tAt('2026-10-12', '08:00');
