@@ -468,7 +468,9 @@ const sinceCalls = () => {
     log(/GitHub 暂时出了问题/.test(said(res)), 'GitHub 出错（5xx）：说过一会儿再试', said(res));
     failWith(404, 'Not Found');
     res = await sync();
-    log(/找不到仓库 AsherDust\/BabySync 的「main」分支/.test(said(res)), '找不到分支（404）：说清楚检查哪几样', said(res));
+    calls = sinceCalls();
+    await sync('poll');
+    log(/找不到仓库 AsherDust\/BabySync 的「main」分支/.test(said(res)) && !calls().length, '找不到分支（404，例如 Token 看不到这个仓库了）：说清楚检查哪几样，自动同步先停下', said(res));
     failWith(403, 'Resource not accessible by personal access token');
     res = await sync();
     calls = sinceCalls();

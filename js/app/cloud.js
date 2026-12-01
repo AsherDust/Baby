@@ -185,7 +185,8 @@
       return (await gh(c, 'GET', `/git/ref/heads/${encPath(c.branch)}`)).object.sha;
     } catch (e) {
       if (e.code === 409) return null;
-      if (e.code === 404) throw new CloudError(`找不到仓库 ${c.repo} 的「${c.branch}」分支，检查一下仓库名、分支和 Token`, 404);
+      // 'missing'：仓库、分支不在了，或者 Token 看不到这个仓库了（GitHub 对没权限的私有仓库也回 404），和 401、403 一样先停下自动同步
+      if (e.code === 404) throw new CloudError(`找不到仓库 ${c.repo} 的「${c.branch}」分支，检查一下仓库名、分支和 Token`, 'missing');
       throw e;
     }
   }
@@ -517,7 +518,7 @@
       return { ok: true, result };
     }, (error) => {
       if (error.code === 'cancelled' || config !== c) return { ok: false, error: null };
-      if (error.code === 401 || error.code === 403) paused = true;
+      if (error.code === 401 || error.code === 403 || error.code === 'missing') paused = true;
       if (error.code === 'rate') pausedUntil = Date.now() + 10 * 60 * 1000;
       setStatus(error.code === 'offline' ? 'offline' : 'error', error.message);
       if (reason !== 'manual' && !QUIET.includes(error.code) && !shown.has(error.message)) {
