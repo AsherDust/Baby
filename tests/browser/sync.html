@@ -437,6 +437,23 @@ const sinceCalls = () => {
     await until(() => status() === 'idle' && !localStorage.getItem(TURN));
     log(status() === 'idle' && !localStorage.getItem(TURN), '轮到了就同步，同步完把位子让出来');
 
+    // 占着位子的标签页崩溃了：位子过了期限就不算数，照常同步
+    localStorage.setItem(TURN, JSON.stringify({ tab: 'crashed-tab', until: Date.now() - 1000 }));
+    calls = sinceCalls();
+    syncBtn().click();
+    await until(() => status() === 'idle' && calls().length > 0 && !localStorage.getItem(TURN));
+    log(calls().some((c) => c.path === '/git/ref/heads/main') && !localStorage.getItem(TURN), '占位子的标签页崩溃、位子过期了：照常同步，同步完让出来');
+
+    // 自动同步碰上别的标签页在同步：3 秒后自己再来一次
+    localStorage.setItem(TURN, JSON.stringify({ tab: 'other-tab', until: Date.now() + 60000 }));
+    calls = sinceCalls();
+    const waiting = await w.Baby.app.cloud.syncNow('poll');
+    log(waiting.waiting && !calls().length, '自动同步时别的标签页占着：先等着');
+    localStorage.removeItem(TURN);
+    await wait(3100);
+    await until(() => status() === 'idle' && calls().length > 0);
+    log(calls().some((c) => c.path === '/git/ref/heads/main'), '3 秒后自己再试一次，轮到了就同步');
+
     // ---- 别的标签页断开了、又连上了 ----
     const savedCloud = localStorage.getItem(CLOUD);
     localStorage.removeItem(CLOUD);
