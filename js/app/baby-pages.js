@@ -4,7 +4,7 @@
   // 日常那页、记一笔和首页在 baby.js
   const { dates: D, baby: Bb, babyBook: BOOK, babyFood: FOOD, growthStandard: STD, chart: Chart, art: A, app } = globalThis.Baby;
   const {
-    esc, ui, notifyPermission, isMobile, babyAgeNow: ageNow, babyWho: who, babySexName: sexName, babyWhenText: whenText, babyLevelNames: LEVEL_NAMES,
+    esc, ui, notifyPermission, isMobile, radio, field, babyAgeNow: ageNow, babyWho: who, babySexName: sexName, babyWhenText: whenText, babyLevelNames: LEVEL_NAMES,
     babySiteName: siteName, babyFoodDot: foodDot, babyExamWhen: examWhen, babyVaccineWhen: vaccineWhen, viewBabyLogRow: viewLogRow, viewBabyDaily: viewDaily,
   } = app;
 
@@ -79,8 +79,8 @@
         <div id="growth-chart" class="chart growth-chart"></div>
         ${now}
         <form class="growth-form" data-form="baby-growth" novalidate>
-          <label class="field"><span>哪天量的</span><input type="date" id="g-date" name="date" value="${ui.today}" min="${b.birthDate}" max="${ui.today}" data-keep></label>
-          ${Bb.METRICS.map((m) => `<label class="field"><span>${m.name} <small>${m.unit}</small></span><input id="g-${m.id}" name="${m.id}" inputmode="decimal" autocomplete="off" placeholder="${{ weight: '6.2', length: '62.5', head: '40.5' }[m.id]}" data-keep></label>`).join('')}
+          ${field('哪天量的', `<input type="date" id="g-date" name="date" value="${ui.today}" min="${b.birthDate}" max="${ui.today}" data-keep>`)}
+          ${Bb.METRICS.map((m) => field(`${m.name} <small>${m.unit}</small>`, `<input id="g-${m.id}" name="${m.id}" inputmode="decimal" autocomplete="off" placeholder="${{ weight: '6.2', length: '62.5', head: '40.5' }[m.id]}" data-keep>`)).join('')}
           <button class="btn">记一次</button>
           <p class="form-error" hidden></p>
         </form>
@@ -322,8 +322,8 @@
         ${advice}
         <form class="rec-form" data-form="baby-temp" novalidate>
           <div class="temp-row">
-            <label class="field"><span>体温 <small>℃</small></span><input id="bt-value" name="value" inputmode="decimal" autocomplete="off" placeholder="36.8" data-keep></label>
-            <div class="seg" role="radiogroup" aria-label="量的哪里">${BOOK.feverSites.map(([id, name]) => `<label><input type="radio" name="site" value="${id}"${id === 'armpit' ? ' checked' : ''}><span>${name}</span></label>`).join('')}</div>
+            ${field('体温 <small>℃</small>', '<input id="bt-value" name="value" inputmode="decimal" autocomplete="off" placeholder="36.8" data-keep>')}
+            <div class="seg" role="radiogroup" aria-label="量的哪里">${BOOK.feverSites.map(([id, name]) => radio('site', id, name, id === 'armpit')).join('')}</div>
           </div>
           <p class="form-error" hidden></p>
           <button class="btn btn-block">记下</button>
@@ -335,8 +335,8 @@
         <header class="card-head"><h2 class="card-title">${A.icon.pill}用药</h2></header>
         <form class="rec-form" data-form="baby-med" novalidate>
           <div class="field-row">
-            <label class="field"><span>药名</span><input id="bm-name" name="name" maxlength="20" autocomplete="off" placeholder="例如 维生素 D" data-keep></label>
-            <label class="field"><span>剂量 <small>可选</small></span><input id="bm-dose" name="dose" maxlength="20" autocomplete="off" placeholder="例如 1 粒" data-keep></label>
+            ${field('药名', '<input id="bm-name" name="name" maxlength="20" autocomplete="off" placeholder="例如 维生素 D" data-keep>')}
+            ${field('剂量 <small>可选</small>', '<input id="bm-dose" name="dose" maxlength="20" autocomplete="off" placeholder="例如 1 粒" data-keep>')}
           </div>
           <div class="suggest"><span>常用：</span>${fills.map((n) => `<button type="button" class="chip" data-action="baby-med-fill" data-name="${esc(n)}">${esc(n)}</button>`).join('')}</div>
           <p class="form-error" hidden></p>
@@ -348,6 +348,14 @@
   }
 
   /** 宝宝还没出生：按月龄分好的辅食先看看 */
+  // 辅食页（出生前的预览和出生后的）共用的几段
+  const foodRules = () => `
+        <details class="food-rules">
+          <summary>加辅食的几条规矩</summary>
+          <ul>${BOOK.foodRules.map((t) => `<li>${t}</li>`).join('')}</ul>
+        </details>`;
+  const FOOD_NOTE = '<p class="fineprint">参考《中国 7～24 月龄婴幼儿喂养指南（2022）》。早产、过敏体质、长得慢的宝宝，什么时候加、加什么听医生的。</p>';
+
   function viewFoodPreview() {
     return `
       <article class="card baby-food-stage">
@@ -358,10 +366,7 @@
           <thead><tr><th></th><th>7～12 个月</th><th>1～2 岁</th></tr></thead>
           <tbody>${BOOK.foodAmounts.map((a) => `<tr><th>${a[0]}</th><td>${a[1]}</td><td>${a[2]}</td></tr>`).join('')}</tbody>
         </table>
-        <details class="food-rules">
-          <summary>加辅食的几条规矩</summary>
-          <ul>${BOOK.foodRules.map((t) => `<li>${t}</li>`).join('')}</ul>
-        </details>
+        ${foodRules()}
       </article>
       <article class="card baby-food-all">
         <header class="card-head"><h2 class="card-title">${A.icon.pot}全部辅食</h2></header>
@@ -371,7 +376,7 @@
             <ul class="dish-list">${FOOD.recipes.filter((r) => r.stage === s.from).map((r) => viewFoodRow(r)).join('')}</ul>
           </section>`).join('')}
       </article>
-      <p class="fineprint">参考《中国 7～24 月龄婴幼儿喂养指南（2022）》。早产、过敏体质、长得慢的宝宝，什么时候加、加什么听医生的。</p>`;
+      ${FOOD_NOTE}`;
   }
 
   function viewFood() {
@@ -413,10 +418,7 @@
     return `
       <article class="card baby-food-stage">
         ${intro}
-        <details class="food-rules">
-          <summary>加辅食的几条规矩</summary>
-          <ul>${BOOK.foodRules.map((t) => `<li>${t}</li>`).join('')}</ul>
-        </details>
+        ${foodRules()}
       </article>
       ${today}
       <article class="card baby-food-all">
@@ -434,7 +436,7 @@
           }).join('')}</div>
         </details>
       </article>
-      <p class="fineprint">参考《中国 7～24 月龄婴幼儿喂养指南（2022）》。早产、过敏体质、长得慢的宝宝，什么时候加、加什么听医生的。</p>`;
+      ${FOOD_NOTE}`;
   }
 
   /** 今天推荐的和全部辅食里会有同一道，id 前缀分开 */

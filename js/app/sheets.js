@@ -115,7 +115,7 @@
     }).join('');
     const placenta = r ? M.splitPlacenta(r) : { placenta: '', placentaGrade: '' };
     const grades = [['', '没写'], ...C.PLACENTA_GRADES.map((g) => [g, g])].map(([g, name]) => `
-      <label><input type="radio" name="placentaGrade" value="${g}"${placenta.placentaGrade === g ? ' checked' : ''}><span>${name}</span></label>`).join('');
+      ${app.radio('placentaGrade', g, name, placenta.placentaGrade === g)}`).join('');
     sheetDialog.innerHTML = `
       <form class="dialog-body" data-form="ultrasound" data-id="${r ? esc(r.id) : ''}" novalidate>
         ${dialogHead(r ? '编辑 B 超' : '记一次 B 超', '照着 B 超单填，没有的空着就行')}
@@ -339,10 +339,7 @@
   function openSettings() {
     settingsDialog.innerHTML = `
       <form class="dialog-body" data-form="settings" novalidate>
-        <header class="dialog-head">
-          <h2>设置</h2>
-          <button type="button" class="icon-btn" data-action="close-dialog" aria-label="关闭">${A.icon.x}</button>
-        </header>
+        ${dialogHead('设置')}
         ${profileFields(app.state.profile)}
         <p class="form-error" hidden></p>
         <div class="dialog-actions">
@@ -416,10 +413,7 @@
     }
     checkupDialog.innerHTML = `
       <form class="dialog-body" data-form="checkup" data-id="${ck ? esc(ck.id) : ''}" novalidate>
-        <header class="dialog-head">
-          <h2>${ck ? '编辑产检' : '添加产检'}</h2>
-          <button type="button" class="icon-btn" data-action="close-dialog" aria-label="关闭">${A.icon.x}</button>
-        </header>
+        ${dialogHead(ck ? '编辑产检' : '添加产检')}
         <label class="field">
           <span>名称</span>
           <input name="title" maxlength="30" autocomplete="off" placeholder="例如 复查血常规" value="${esc(ck ? ck.title : '')}">
@@ -461,10 +455,7 @@
     const suggest = C.MED_SUGGESTIONS.map((n) => `<button type="button" class="chip" data-action="med-suggest" data-name="${esc(n)}">${esc(n)}</button>`).join('');
     medDialog.innerHTML = `
       <form class="dialog-body" data-form="med" data-id="${med ? esc(med.id) : ''}" novalidate>
-        <header class="dialog-head">
-          <h2>${med ? '编辑记录' : '记一样药或补剂'}</h2>
-          <button type="button" class="icon-btn" data-action="close-dialog" aria-label="关闭">${A.icon.x}</button>
-        </header>
+        ${dialogHead(med ? '编辑记录' : '记一样药或补剂')}
         <label class="field">
           <span>名称</span>
           <input name="name" maxlength="${M.MED_NAME_MAX}" autocomplete="off" placeholder="例如 叶酸" value="${esc(med ? med.name : '')}"${med ? '' : ' autofocus'}>
@@ -473,8 +464,8 @@
         <div class="field">
           <span>类型</span>
           <div class="seg">
-            <label><input type="radio" name="kind" value="supplement"${kind === 'supplement' ? ' checked' : ''}><span>补剂</span></label>
-            <label><input type="radio" name="kind" value="medicine"${kind === 'medicine' ? ' checked' : ''}><span>药物</span></label>
+            ${app.radio('kind', 'supplement', '补剂', kind === 'supplement')}
+            ${app.radio('kind', 'medicine', '药物', kind === 'medicine')}
           </div>
         </div>
         <label class="field">

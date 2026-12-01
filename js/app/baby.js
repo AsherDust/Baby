@@ -229,7 +229,7 @@
           </li>`).join('')}</ul>` : ''}
         <form class="stash-form" data-form="stash-add" novalidate>
           <input id="stash-ml" name="ml" inputmode="numeric" autocomplete="off" placeholder="毫升" aria-label="这袋多少毫升" data-keep>
-          <div class="seg" role="radiogroup" aria-label="放哪">${Bb.STASH_PLACES.map((p, i) => `<label><input type="radio" name="place" value="${p.id}"${i ? '' : ' checked'}><span>${p.name}</span></label>`).join('')}</div>
+          <div class="seg" role="radiogroup" aria-label="放哪">${Bb.STASH_PLACES.map((p, i) => app.radio('place', p.id, p.name, !i)).join('')}</div>
           <button class="btn btn-sm">存一袋</button>
           <p class="form-error" hidden></p>
         </form>

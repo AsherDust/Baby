@@ -85,6 +85,10 @@
   const isWeChat = () => /MicroMessenger/i.test(navigator.userAgent);
   const isMobile = () => isIOS() || /Android/i.test(navigator.userAgent);
   const isTouch = () => window.matchMedia('(pointer: coarse)').matches;
+  /** 表单里的一个单选（放在 .seg、.radio 这类组里） */
+  const radio = (name, value, label, checked) => `<label><input type="radio" name="${name}" value="${value}"${checked ? ' checked' : ''}><span>${label}</span></label>`;
+  /** 带标题的一个输入框 */
+  const field = (label, input) => `<label class="field"><span>${label}</span>${input}</label>`;
   /** 页面上图表的大小：按放它的框有多宽画，最窄 260；窄屏（<420）用矮一点的高度 */
   const chartSize = (box, narrowHeight, height) => {
     const width = Math.max(260, Math.round(box.clientWidth));
@@ -159,6 +163,6 @@
   Object.assign(app, {
     root, toastBox, settingsDialog, checkupDialog, medDialog, sheetDialog, DIALOGS, SECTIONS, TABS, SUB_VIEWS, SUB_NAMES, subName,
     WEIGHTS_SHOWN, JOURNAL_SHOWN, BAG_REMIND_FROM, BAG_READY_BY, KICKS_FROM, TERM_FROM, esc, kg, kgDiff, clamp01, num1, minutesText, GAIN_LEVELS, pad2, hhmm, dayTime,
-    notifyPermission, isStandalone, isIOS, isWeChat, isMobile, isTouch, prefersLessMotion, chartSize, atRisk, ui, storyTexts, afterRender, greeting
+    notifyPermission, isStandalone, isIOS, isWeChat, isMobile, isTouch, prefersLessMotion, chartSize, radio, field, atRisk, ui, storyTexts, afterRender, greeting
   });
 })();

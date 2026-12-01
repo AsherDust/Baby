@@ -12,8 +12,7 @@
 
   const TYPE_NAMES = { breast: '亲喂', bottle: '瓶喂', pump: '吸奶', food: '辅食', sleep: '睡觉', diaper: '尿布', temp: '体温', med: '用药' };
   const kid = () => app.state.baby;
-  const radio = (name, value, label, checked) => `<label><input type="radio" name="${name}" value="${value}"${checked ? ' checked' : ''}><span>${label}</span></label>`;
-  const field = (label, input) => `<label class="field"><span>${label}</span>${input}</label>`;
+  const { radio, field } = app;
 
   // ---------- 出生 ----------
 
