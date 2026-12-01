@@ -3342,6 +3342,21 @@ function fakeStore() {
     },
   };
 }
+// 本机存储的测试：每条用一份新的假 localStorage，跑完（不管通没通过）都换回去、存储模块也重置，
+// 前一条中途失败不会把状态带进后面的
+function storageTest(name, fn) {
+  test(name, () => {
+    const saved = globalThis.localStorage;
+    globalThis.localStorage = fakeLocalStorage();
+    try {
+      fn();
+    } finally {
+      S.useStore(undefined);
+      if (saved === undefined) delete globalThis.localStorage;
+      else globalThis.localStorage = saved;
+    }
+  });
+}
 const MONTHS = `${S.KEY2}:months`;
 const PENDING = `${S.KEY2}:pending`;
 const moved = (LS) => JSON.parse(LS.getItem(S.KEY2));
@@ -3379,7 +3394,7 @@ test('日常记录按 UTC 月份分组只有一份：本机存储和云同步分
   eq(Object.keys(Sy.split(s)).filter((n) => n.startsWith('logs-')).sort(), ['logs-2026-10.json', 'logs-2026-11.json'], '云同步的文件按同样的月份');
 });
 
-test('本机存储：日常记录按月搬进 IndexedDB；搬的时候新记的也不丢，没写完就关掉也不丢', () => {
+storageTest('本机存储：日常记录按月搬进 IndexedDB；搬的时候新记的也不丢，没写完就关掉也不丢', () => {
   const LS = fakeLocalStorage();
   globalThis.localStorage = LS;
   const box = fakeStore();
@@ -3406,7 +3421,7 @@ test('本机存储：日常记录按月搬进 IndexedDB；搬的时候新记的�
   eq(JSON.stringify(settle(S.complete(S.load())).baby.logs), JSON.stringify(app.baby.logs), '再打开一次，记录一样');
 });
 
-test('本机存储：只写改了的月份；写不进去就留在暂存里，打开时以暂存为准；删光的月份也删掉', () => {
+storageTest('本机存储：只写改了的月份；写不进去就留在暂存里，打开时以暂存为准；删光的月份也删掉', () => {
   const LS = globalThis.localStorage;
   const box = fakeStore();
   S.useStore(box);
@@ -3433,7 +3448,7 @@ test('本机存储：只写改了的月份；写不进去就留在暂存里，�
   ok(!('2026-08' in box.data) && !keysOf(LS.getItem(MONTHS)).includes('2026-08') && keysOf(LS.getItem(PENDING)).join() === '2026-09', '八月从 IndexedDB 和目录里去掉；九月还在暂存里');
 });
 
-test('本机存储：合并家人的记录时主记录存不下，保留原来的月份暂存，可以重试', () => {
+storageTest('本机存储：合并家人的记录时主记录存不下，保留原来的月份暂存，可以重试', () => {
   const LS = fakeLocalStorage();
   const box = fakeStore();
   const mine = threeMonths();
@@ -3469,7 +3484,7 @@ test('本机存储：合并家人的记录时主记录存不下，保留原来�
   eq(reopened.baby.logs, merged.baby.logs, '重试后读回两边的日常记录');
 });
 
-test('本机存储：IndexedDB 读不出来时只存其余的记录、不碰月份；找不到的月份记下来提示', () => {
+storageTest('本机存储：IndexedDB 读不出来时只存其余的记录、不碰月份；找不到的月份记下来提示', () => {
   const LS = globalThis.localStorage;
   const box = fakeStore();
   S.useStore(box);
@@ -3498,7 +3513,7 @@ test('本机存储：IndexedDB 读不出来时只存其余的记录、不碰月�
   eq([S.lostMonths(), keysOf(LS.getItem(MONTHS)).includes('2026-09')], [[], false], '目录里去掉了，再打开不再提示');
 });
 
-test('本机存储：月份目录坏了或不见了，按 IndexedDB 里实际有的月份重建，存的时候不会把整月盖掉', () => {
+storageTest('本机存储：月份目录坏了或不见了，按 IndexedDB 里实际有的月份重建，存的时候不会把整月盖掉', () => {
   const LS = globalThis.localStorage;
   for (const bad of ['{坏了', '[]', null]) {
     const box = fakeStore();
@@ -3526,7 +3541,7 @@ test('本机存储：月份目录坏了或不见了，按 IndexedDB 里实际有
   }
 });
 
-test('本机存储：重建月份目录时，别的标签页刚写进去的月份不会被从目录里抹掉', () => {
+storageTest('本机存储：重建月份目录时，别的标签页刚写进去的月份不会被从目录里抹掉', () => {
   const LS = globalThis.localStorage;
   const box = fakeStore();
   S.useStore(box);
@@ -3550,7 +3565,7 @@ test('本机存储：重建月份目录时，别的标签页刚写进去的月�
   eq(settle(S.complete(S.load())).baby.logs.some((l) => l.id === 'di-other'), true, '再打开：十一月那条也读回来了');
 });
 
-test('本机存储：暂存坏了，已经写进 IndexedDB 的月份照样读回来，存的时候也不盖掉', () => {
+storageTest('本机存储：暂存坏了，已经写进 IndexedDB 的月份照样读回来，存的时候也不盖掉', () => {
   const LS = globalThis.localStorage;
   const box = fakeStore();
   S.useStore(box);
@@ -3566,7 +3581,7 @@ test('本机存储：暂存坏了，已经写进 IndexedDB 的月份照样读回
   ok(S.save(full) && box.jobs.length === 0 && JSON.stringify(box.data) === months, '存一次：没改的月份不写，IndexedDB 不动');
 });
 
-test('本机存储：其余的记录（v2）坏了，另存一份读不出来的副本；之后重新建记录存下，IndexedDB 里的月份也留着不删；再坏一次也不盖掉上一次的', () => {
+storageTest('本机存储：其余的记录（v2）坏了，另存一份读不出来的副本；之后重新建记录存下，IndexedDB 里的月份也留着不删；再坏一次也不盖掉上一次的', () => {
   const LS = globalThis.localStorage;
   const box = fakeStore();
   S.useStore(box);
@@ -3618,7 +3633,7 @@ test('本机存储：其余的记录（v2）坏了，另存一份读不出来的
   eq([Object.keys(box.data), [...LS.m.keys()].filter((k) => k.includes('unreadable'))], [[], []], '清空全部：用户确认过找不回来，留着的和另存的副本都删');
 });
 
-test('本机存储：别的标签页改了才算变了；清除宝宝、清空全部时月份一起删；没有 IndexedDB 就一直用老办法', () => {
+storageTest('本机存储：别的标签页改了才算变了；清除宝宝、清空全部时月份一起删；没有 IndexedDB 就一直用老办法', () => {
   const LS = globalThis.localStorage;
   const box = fakeStore();
   S.useStore(box);
@@ -3653,7 +3668,7 @@ test('本机存储：别的标签页改了才算变了；清除宝宝、清空�
   delete globalThis.localStorage;
 });
 
-test('本机存储：别的标签页改了的月份还没取回来时存一次，不会把它写回旧的；清空以后之前的写入写完也不再动目录', () => {
+storageTest('本机存储：别的标签页改了的月份还没取回来时存一次，不会把它写回旧的；清空以后之前的写入写完也不再动目录', () => {
   globalThis.localStorage = fakeLocalStorage();
   const LS = globalThis.localStorage;
   const box = fakeStore();
