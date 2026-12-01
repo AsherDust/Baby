@@ -621,6 +621,29 @@ test('宫缩：判断规律程度（5-1-1）', () => {
   eq(stats(at(11)).count, 2, '超过 5 分钟的多半是忘了点结束，不算');
 });
 
+test('数胎动的边界：正好 3 次算正常，满 59 分钟算数满了，5 分钟内的算 1 次；基线要 3 次满的，正好一半不算减少', () => {
+  const MIN = 60000;
+  const t0 = Date.UTC(2026, 9, 1, 12);
+  let n = 0;
+  // 一次数胎动：第 day 天开始，数了 minutes 分钟，taps 是第几分钟点的
+  const session = (day, minutes, taps) => ({ id: `k${n += 1}`, start: t0 + day * 86400000, end: t0 + day * 86400000 + minutes * MIN, taps: taps.map((m) => t0 + day * 86400000 + m * MIN) });
+  const review = (kicks) => M.kickReview({ ...M.createState({ dueDate: DUE }), kicks }, t0 + 30 * 86400000).reverse();
+  const at = (k) => Array.from({ length: k }, (_, i) => i * 6);
+  let r = review([session(0, 60, at(3)), session(1, 60, at(2))]);
+  eq(r.map((x) => [x.count, x.verdict]), [[3, 'ok'], [2, 'low']], '满 1 小时：正好 3 次正常，2 次偏少');
+  r = review([session(0, 59, at(2)), session(1, 58.99, at(2))]);
+  eq(r.map((x) => [x.full, x.verdict]), [[true, 'low'], [false, 'short']], '数够 59 分钟算数满了，再少一点算没数满');
+  r = review([session(0, 60, [0, 4.99, 10, 20]), session(1, 60, [0, 5, 10])]);
+  eq(r.map((x) => x.count), [3, 3], '离上一次不到 5 分钟的不算新的一次，正好 5 分钟算');
+  const tens = (from, k) => Array.from({ length: k }, (_, i) => session(from + i, 60, at(10)));
+  r = review([...tens(0, 2), session(2, 60, at(4))]);
+  eq([r[2].baseline, r[2].verdict], [null, 'ok'], '只有 2 次满的：还没有基线，4 次算正常');
+  r = review([...tens(0, 3), session(3, 60, at(4))]);
+  eq([r[3].baseline, r[3].verdict], [10, 'drop'], '3 次满的就有基线 10：4 次比一半少，算明显减少');
+  r = review([...tens(0, 3), session(3, 60, at(5))]);
+  eq([r[3].baseline, r[3].verdict], [10, 'ok'], '正好是基线的一半（5 次）不算减少');
+});
+
 // ---------- model：血压 ----------
 
 const bp = (over = {}) => ({ date: '2026-10-12', time: '08:30', sys: '118', dia: '76', pulse: '', note: '', ...over });
