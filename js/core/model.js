@@ -619,7 +619,7 @@
 
   function addCheckup(state, fields) {
     const ck = {
-      id: `c-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`,
+      id: newId('c'),
       title: fields.title,
       start: null,
       end: null,
@@ -685,7 +685,7 @@
 
   function addBagItem(state, group, name) {
     const item = {
-      id: `b-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`,
+      id: newId('b'),
       group: bagGroupId(group),
       name: text(name, BAG_NAME_MAX),
       note: '',
@@ -722,7 +722,7 @@
   }
 
   function addMed(state, f) {
-    const med = { id: `m-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, ...medFields(f) };
+    const med = { id: newId('m'), ...medFields(f) };
     state.meds.push(med);
     return med;
   }

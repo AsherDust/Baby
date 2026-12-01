@@ -8,6 +8,9 @@
     sheetDialog, settingsDialog, esc, ui, hhmm, dayTime, render, showDialog, dialogHead, closeDialog, formError, toast, oops,
   } = app;
 
+  const hex = (buf) => [...new Uint8Array(buf)].map((x) => x.toString(16).padStart(2, '0')).join('');
+  /** n 个随机字节写成十六进制：设备编号、标签页编号、同步的批次号 */
+  const randomHex = (n) => hex(crypto.getRandomValues(new Uint8Array(n)));
   const KEY = `${S.KEY}:cloud`;
   const API = 'https://api.github.com';
   const FOLDER = 'honey-pot';
@@ -69,7 +72,7 @@
     } catch (e) {
       // 坏了就重新起一个
     }
-    const d = { id: [...crypto.getRandomValues(new Uint8Array(3))].map((x) => x.toString(16).padStart(2, '0')).join(''), name: guessName() };
+    const d = { id: randomHex(3), name: guessName() };
     saveDevice(d);
     return d;
   }
@@ -250,7 +253,6 @@
   const fromB64 = (s) => Uint8Array.from(atob(String(s).replace(/\s/g, '')), (ch) => ch.charCodeAt(0));
   const canZip = typeof CompressionStream === 'function' && typeof DecompressionStream === 'function';
   const pipe = async (b, stream) => new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(stream)).arrayBuffer());
-  const hex = (buf) => [...new Uint8Array(buf)].map((x) => x.toString(16).padStart(2, '0')).join('');
 
   async function deriveKey(password, salt, iter) {
     const base = await crypto.subtle.importKey('raw', bytes(password), 'PBKDF2', false, ['deriveBits']);
@@ -447,7 +449,7 @@
 
   // 同一台设备的几个标签页别同时同步：同步时在存储里占个位，别的标签页看到了就过一会儿再来
   const TURN = `${KEY}:turn`;
-  const TAB = [...crypto.getRandomValues(new Uint8Array(4))].map((x) => x.toString(16).padStart(2, '0')).join('');
+  const TAB = randomHex(4);
   const TURN_MS = 30 * 1000;
 
   function takeTurn() {
@@ -586,7 +588,7 @@
   async function connect(f) {
     if (!window.crypto || !crypto.subtle) throw new CloudError('云同步要在 https 的网址下用', 'insecure');
     // gen：这一份设置的编号，别的标签页换了设置时认得出来
-    const gen = [...crypto.getRandomValues(new Uint8Array(6))].map((x) => x.toString(16).padStart(2, '0')).join('');
+    const gen = randomHex(6);
     const c = { repo: f.repo, folder: f.folder, branch: f.branch, token: f.token, gen, iter: settings.iter, salt: null, key: null, head: null, files: {}, last: 0 };
     const info = await gh(c, 'GET', '');
     if (info.private !== true) throw new CloudError('这个仓库是公开的，谁都能下载云端的文件。到 GitHub 把它改成 Private 再连', 'public');
