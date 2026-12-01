@@ -124,19 +124,9 @@
       const f = new FormData(form);
       const id = form.dataset.id;
       const ck = id ? app.state.checkups.find((c) => c.id === id) : null;
-      const title = String(f.get('title') || '').trim();
-      const date = String(f.get('date') || '');
-      const time = String(f.get('time') || '').slice(0, 5);
-      const fields = {
-        title,
-        date: date || null,
-        time: /^([01]\d|2[0-3]):[0-5]\d$/.test(time) ? time : '',
-        items: String(f.get('items') || '').split('\n').map((s) => s.trim()).filter(Boolean),
-        prep: String(f.get('prep') || '').trim(),
-      };
-      if (!title) return formError(form, '给这次产检起个名字吧');
-      if (date && !D.isISODate(date)) return formError(form, '日期格式不对，重新选一下');
-      if (!date && !(ck && ck.target != null)) return formError(form, '选一个日期吧');
+      const fields = M.checkupFields(Object.fromEntries(['title', 'date', 'time', 'items', 'prep'].map((k) => [k, f.get(k)])));
+      const error = M.checkupError(fields, Boolean(ck && ck.target != null));
+      if (error) return formError(form, error);
       if (ck) M.updateCheckup(app.state, id, fields);
       else M.addCheckup(app.state, fields);
       persist();

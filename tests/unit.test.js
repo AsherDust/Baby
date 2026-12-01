@@ -265,6 +265,19 @@ test('产检状态：建议日期当天 / 之前 / 窗口内 / 窗口后', () =>
   eq(M.checkupStatus(nt(), DUE, '2026-07-31').kind, 'past');
 });
 
+test('产检表单：保存前就按读出来时的长度截断，校验和提示在核心里', () => {
+  const long = (n) => '产'.repeat(n);
+  const f = M.checkupFields({ title: ` ${long(50)} `, date: '2026-11-01', time: '25:00', items: [long(90), '', ...Array.from({ length: 25 }, (_, i) => `项${i}`)].join('\n'), prep: long(250) });
+  eq([f.title.length, f.time, f.items.length, f.items[0].length, f.prep.length], [40, '', 20, 80, 200], '名字 40、每项 80、最多 20 项、准备 200，时间不对当没填');
+  const s = M.createState({ dueDate: DUE });
+  const ck = M.addCheckup(s, f);
+  const back = M.normalize(JSON.parse(JSON.stringify(s))).checkups.find((c) => c.id === ck.id);
+  eq([back.title, back.items, back.prep], [ck.title, ck.items, ck.prep], '存下去的和读回来的一样');
+  eq([zh(M.checkupError(M.checkupFields({ title: ' ' }), false)), zh(M.checkupError(M.checkupFields({ title: 'a', date: '2026-13-01' }), false)),
+    zh(M.checkupError(M.checkupFields({ title: 'a' }), false)), M.checkupError(M.checkupFields({ title: 'a' }), true)],
+  ['给这次产检起个名字吧', '日期格式不对，重新选一下', '选一个日期吧', null], '没名字、日期不对、自己加的没日期；模板里的可以不填日期');
+});
+
 test('产检状态：约好的日期过了就是已过，完成优先', () => {
   const ck = { ...nt(), date: '2026-07-22' };
   eq(M.checkupStatus(ck, DUE, '2026-07-25').kind, 'past');

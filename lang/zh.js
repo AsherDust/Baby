@@ -25,6 +25,9 @@
     'med.endBeforeStart': '结束日期不能早于开始日期',
 
     // 血压、血糖、B 超
+    'checkup.title': '给这次产检起个名字吧',
+    'checkup.date': '日期格式不对，重新选一下',
+    'checkup.pickDate': '选一个日期吧',
     'bp.sys': '高压（收缩压）填 {min}–{max} 之间的整数',
     'bp.dia': '低压（舒张压）填 {min}–{max} 之间的整数',
     'bp.reversed': '高压要比低压大，是不是填反了？',

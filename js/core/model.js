@@ -151,10 +151,37 @@
     };
   }
 
+  // 自己填的产检：名字、每一项、准备的长度上限，保存时和读出来时一样截断
+  const CK_TITLE = 40;
+  const CK_ITEM = 80;
+  const CK_ITEMS = 20;
+  const CK_NOTE = 200;
+
+  /** 产检表单读成要存的样子：去掉空白、超长的截断；时间不对就当没填 */
+  function checkupFields(f) {
+    const date = String(f.date || '');
+    const time = String(f.time || '').slice(0, 5);
+    return {
+      title: text(f.title, CK_TITLE),
+      date: date || null,
+      time: isClock(time) ? time : '',
+      items: String(f.items || '').split('\n').map((s) => text(s, CK_ITEM)).filter(Boolean).slice(0, CK_ITEMS),
+      prep: text(f.prep, CK_NOTE),
+    };
+  }
+
+  /** fields 是 checkupFields 的结果；byWeek：模板里的产检，没填日期就按孕周推算 */
+  function checkupError(fields, byWeek) {
+    if (!fields.title) return msg('checkup.title');
+    if (fields.date && !D.isISODate(fields.date)) return msg('checkup.date');
+    if (!fields.date && !byWeek) return msg('checkup.pickDate');
+    return null;
+  }
+
   function normalizeCheckup(raw) {
     if (!raw || typeof raw !== 'object' || typeof raw.id !== 'string' || !raw.id) return null;
     const c = C.fillCheckup(raw);
-    const title = text(c.title, 40);
+    const title = text(c.title, CK_TITLE);
     const days = (v) => (Number.isInteger(v) && v >= 0 && v <= 320 ? v : null);
     const target = days(c.target);
     const date = D.isISODate(c.date) ? c.date : null;
@@ -165,11 +192,11 @@
       start: target == null ? null : days(c.start),
       end: target == null ? null : days(c.end),
       target,
-      items: Array.isArray(c.items) ? c.items.map((s) => text(s, 80)).filter(Boolean).slice(0, 20) : [],
-      tip: text(c.tip, 200),
-      prep: text(c.prep, 200),
+      items: Array.isArray(c.items) ? c.items.map((s) => text(s, CK_ITEM)).filter(Boolean).slice(0, CK_ITEMS) : [],
+      tip: text(c.tip, CK_NOTE),
+      prep: text(c.prep, CK_NOTE),
       date,
-      time: /^([01]\d|2[0-3]):[0-5]\d$/.test(c.time) ? c.time : '',
+      time: isClock(c.time) ? c.time : '',
       done: c.done === true,
       custom: c.custom === true,
     };
@@ -1345,6 +1372,8 @@
     addPelvicSet,
     pelvicWeek,
     checkupStatus,
+    checkupFields,
+    checkupError,
     scheduleRows,
     calendarRows,
     nextCheckup,
