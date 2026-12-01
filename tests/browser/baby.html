@@ -496,6 +496,7 @@ const click = async (sel) => { const el = $(sel); if (!el) throw new Error(`找�
 
     // ---- 7 个月：发热的提示和 3 个月以下的不一样 ----
     await nav('#/baby/health');
+    log(/腋下 37.5℃、耳温 38℃、额温 37.5℃ 起算发热/.test(text($('.baby-temp') || d.body)), '发热的标准按量的部位列出来，和判断用的数一致');
     d.getElementById('bt-value').value = '38.6';
     $('form[data-form="baby-temp"]').requestSubmit();
     await wait(40);

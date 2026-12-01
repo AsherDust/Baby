@@ -165,7 +165,7 @@
     const n = M.addPelvicSet(app.state, ui.today);
     app.persist();
     app.render();
-    app.toast(app.say(n === M.PELVIC_GOAL ? 'pelvicGoal' : 'pelvicDone'));
+    app.toast(app.say(n === M.PELVIC_GOAL ? 'pelvicGoal' : 'pelvicDone', { goal: M.PELVIC_GOAL }));
     if (n === M.PELVIC_GOAL) app.cheer(document.getElementById('pelvic-start'));
   }
 

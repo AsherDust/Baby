@@ -7,7 +7,8 @@
   const { pad: pad2, text, isBlank, isClock, isTime, decimal, toNumber, newId, byStart, hash } = Baby.util;
   const { msg } = Baby.i18n;
 
-  const SEXES = [{ id: 'boy', name: '男宝' }, { id: 'girl', name: '女宝' }];
+  // short：就诊小结里写的
+  const SEXES = [{ id: 'boy', name: '男宝', short: '男' }, { id: 'girl', name: '女宝', short: '女' }];
   const TYPES = ['breast', 'bottle', 'food', 'sleep', 'diaper', 'temp', 'med', 'pump'];
   const SIDES = ['left', 'right'];
   const MILKS = [{ id: 'breast', name: '母乳' }, { id: 'formula', name: '配方奶' }];
@@ -1007,6 +1008,7 @@
     MILKS,
     FEELS,
     STASH_PLACES,
+    STASH_ML,
     METRICS,
     parseMetric,
     dayOf,

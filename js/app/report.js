@@ -142,7 +142,7 @@
     const basics = `
       <table class="rp-kv">
         ${row('小名', name)}
-        ${row('性别', b.sex === 'boy' ? '男' : '女')}
+        ${row('性别', (Bb.SEXES.find((x) => x.id === b.sex) || Bb.SEXES[1]).short)}
         ${row('出生', `${D.formatDate(b.birthDate, { year: true })}${b.birthTime ? ` ${b.birthTime}` : ''}，今天 ${Bb.ageText(age)}`)}
         ${row('出生时', birth ? Bb.METRICS.filter((m) => birth[m.id] != null).map((m) => `${m.name} ${birth[m.id]} ${m.unit}`).join('，') : '')}
       </table>`;

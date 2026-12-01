@@ -7,6 +7,9 @@
     cheer, persist, submitButton, babyMinText, babyLogInfo
   } = app;
 
+  /** 存奶放哪：冷藏、冷冻（名字从 Bb.STASH_PLACES 拿） */
+  const placeOf = (bag) => (Bb.STASH_PLACES.find((p) => p.id === bag.place) || Bb.STASH_PLACES[0]).name;
+
   const TYPE_NAMES = { breast: '亲喂', bottle: '瓶喂', pump: '吸奶', food: '辅食', sleep: '睡觉', diaper: '尿布', temp: '体温', med: '用药' };
   const kid = () => app.state.baby;
   const radio = (name, value, label, checked) => `<label><input type="radio" name="${name}" value="${value}"${checked ? ' checked' : ''}><span>${label}</span></label>`;
@@ -189,7 +192,7 @@
       const bag = type === 'pump' && !id && form.elements.store && form.elements.store.checked
         ? Bb.addStash(b, { ml: read.left + read.right, at: read.start, place: form.elements.place.value }) : null;
       closeDialog(sheetDialog);
-      saved(id ? say('saved') : `${logMessage(entry)}${bag ? `，存进${bag.place === 'freezer' ? '冷冻' : '冷藏'}了` : ''}`, id ? null : () => {
+      saved(id ? say('saved') : `${logMessage(entry)}${bag ? `，存进${placeOf(bag)}了` : ''}`, id ? null : () => {
         Bb.removeLog(b, entry.id);
         if (bag) Bb.removeStash(b, bag.id);
       });
@@ -199,9 +202,9 @@
       const b = kid();
       const f = Object.fromEntries(new FormData(form));
       const bag = Bb.addStash(b, { ml: f.ml, at: Date.now(), place: f.place });
-      if (!bag) return formError(form, '这袋多少毫升？填 5–500 之间的数');
+      if (!bag) return formError(form, `这袋多少毫升？填 ${Bb.STASH_ML[0]}–${Bb.STASH_ML[1]} 之间的数`);
       ui.clearInputs.push('stash-ml');
-      saved(`存了一袋 ${bag.ml} 毫升（${bag.place === 'freezer' ? '冷冻' : '冷藏'}）`, () => Bb.removeStash(b, bag.id));
+      saved(`存了一袋 ${bag.ml} 毫升（${placeOf(bag)}）`, () => Bb.removeStash(b, bag.id));
     },
 
     'baby-temp'(form) {

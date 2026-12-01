@@ -127,7 +127,7 @@
           }).join('')}
         </div>
         <p class="teeth-note">${lines.join('；')}。</p>
-        ${sum.late ? '<p class="rec-alert rec-alert-low">满 13 个月还一颗没长，体检时问问医生；有的宝宝 1 岁多才长，多半没事。</p>' : ''}
+        ${sum.late ? '<p class="rec-alert rec-alert-low">满 ${BOOK.teethLate} 个月还一颗没长，体检时问问医生；有的宝宝 1 岁多才长，多半没事。</p>' : ''}
         <p class="fineprint">${BOOK.teethTips}萌出时间参考 MSD 诊疗手册，刷牙和看牙按国家卫健委的口腔保健建议。</p>
       </article>`;
   }
@@ -330,7 +330,7 @@
           <button class="btn btn-block">记下</button>
         </form>
         ${temps.length ? `<ul class="blog-list">${temps.map(row).join('')}</ul>` : ''}
-        <p class="fineprint">腋下 37.5℃、耳温 38℃ 起算发热。${BOOK.feverAdvice}</p>
+        <p class="fineprint">${BOOK.feverSites.map(([, name, from]) => `${name} ${from}℃`).join('、')} 起算发热。${BOOK.feverAdvice}</p>
       </article>
       <article class="card baby-meds">
         <header class="card-head"><h2 class="card-title">${A.icon.pill}用药</h2></header>

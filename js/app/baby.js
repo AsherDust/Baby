@@ -14,7 +14,7 @@
   const kid = () => app.state.baby;
   const who = () => esc(kid().name || app.state.profile.nickname || '宝宝');
   const ageNow = () => Bb.ageOf(kid().birthDate, ui.today);
-  const sexName = (b) => (b.sex === 'boy' ? '男宝' : '女宝');
+  const sexName = (b) => (Bb.SEXES.find((x) => x.id === b.sex) || Bb.SEXES[1]).name;
 
   /** 按最近的间隔估一下下次喂奶；只是参考 */
   function viewNextFeed(now) {
@@ -61,7 +61,7 @@
         return { icon: A.icon.heart, name: '亲喂', text: l.end == null ? `喂奶中 · ${l.side === 'left' ? '左边' : '右边'}` : parts.join(' · ') || '不到 1 分钟' };
       }
       case 'bottle':
-        return { icon: A.icon.bottle, name: '瓶喂', text: `${l.ml} 毫升 · ${l.milk === 'breast' ? '母乳' : '配方奶'}` };
+        return { icon: A.icon.bottle, name: '瓶喂', text: `${l.ml} 毫升 · ${(Bb.MILKS.find((m) => m.id === l.milk) || Bb.MILKS[1]).name}` };
       case 'food':
         return { icon: A.icon.bowl, name: '辅食', text: `${esc(l.text)}${l.amount ? ` · ${esc(l.amount)}` : ''}` };
       case 'sleep':
