@@ -241,7 +241,7 @@
     const open = rows.filter((r) => r.status !== 'done' && r.status !== 'late');
     return `
       <div class="remind-strip">
-        <p>${A.icon.calendarHeart}<span>${next ? `下一次：<b>${next.name}</b> · ${examWhen(next)}` : '3 岁前的体检都做完啦'}</span></p>
+        <p>${A.icon.calendarHeart}<span>${next ? `下一次：<b>${next.name}</b> · ${examWhen(next)}` : late.length ? `有 ${late.length} 次体检过了时间、没记做过` : '3 岁前的体检都做完啦'}</span></p>
         ${open.length ? `<button type="button" class="pill pill-btn" data-action="exam-ics">${A.icon.calendarPlus}导入手机日历</button>` : ''}
       </div>
       <article class="card baby-exams" aria-label="儿保体检">
