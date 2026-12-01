@@ -90,7 +90,11 @@
 
   /** 产检 → 日历事件：前一晚 8 点提醒；全天事件当天早上 8 点再提醒，有时间的提前 1 小时提醒 */
   function checkupEvent(ck, status) {
-    const lines = [`孕 ${D.formatGA(status.ga)} 周${status.booked ? '' : ' · 按孕周推算的建议日期，约好后记得在蜜罐里改成医院给的日子'}`];
+    // 建议的日子已经过了、窗口还开着的（导出时放在今天）：说清楚是还没约、要尽快，不当成建议的日子
+    const late = status.kind === 'open';
+    const when = late ? ` · 建议的日子已经过了，${status.daysLeft ? `窗口期还剩 ${status.daysLeft} 天` : '今天是窗口期最后一天'}，尽快约上；约好后记得在蜜罐里改成医院给的日子`
+      : status.booked ? '' : ' · 按孕周推算的建议日期，约好后记得在蜜罐里改成医院给的日子';
+    const lines = [`孕 ${D.formatGA(status.ga)} 周${when}`];
     if (ck.items.length) lines.push(`检查：${ck.items.join('、')}`);
     if (ck.prep) lines.push(`准备：${ck.prep}`);
     if (ck.tip) lines.push(ck.tip);

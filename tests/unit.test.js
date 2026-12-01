@@ -303,7 +303,11 @@ test('导出到日历的产检：还没做、还来得及的；建议日子过�
   ok(nt && nt.status.date === today && nt.status.ga === D.diffDays(D.lmpFromDue(DUE), today), 'NT 导出了，放在今天，孕周按今天算');
   ok(rows.every((r) => !r.ck.done && r.ck.title !== '复查血常规'), '做过的、约好的日子已经过了的不导出');
   eq(rows.length, M.scheduleRows(s, today).filter((r) => ['today', 'open', 'upcoming'].includes(r.status.kind)).length, '其余还没到的都导出');
-  ok(Cal.checkupEvent(nt.ck, nt.status).date === today, '日历事件的日子是今天');
+  const ev = Cal.checkupEvent(nt.ck, nt.status);
+  ok(ev.date === today, '日历事件的日子是今天');
+  ok(/建议的日子已经过了，窗口期还剩 \d+ 天，尽快约上/.test(ev.description) && !/按孕周推算的建议日期/.test(ev.description), `说明里说清楚建议的日子过了：${ev.description}`);
+  const later = rows.find((r) => r.status.kind === 'upcoming' && !r.status.booked);
+  ok(/按孕周推算的建议日期/.test(Cal.checkupEvent(later.ck, later.status).description), '还没到的照旧写建议日期');
 });
 
 test('页面提醒只包含今天和明天、没完成的产检', () => {
