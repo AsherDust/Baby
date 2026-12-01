@@ -7,7 +7,6 @@
   const MAIN = 'main.json';
   const LOGS = /^logs-\d{4}-\d{2}\.json$/;
   const isPart = (name) => name === MAIN || LOGS.test(name);
-  const monthOf = (ms) => new Date(ms).toISOString().slice(0, 7);
 
   /** 明文的指纹（cyrb53），用来判断这个文件要不要重新传 */
   function hash(text) {
@@ -49,8 +48,7 @@
     const main = Baby.merge.shareable(state);
     if (main.baby) main.baby = { ...main.baby, logs: [] };
     const parts = { [MAIN]: JSON.stringify({ app: Baby.storage.APP, ...main }) };
-    const months = {};
-    for (const l of logs) (months[monthOf(l.start)] = months[monthOf(l.start)] || []).push(l);
+    const months = Baby.baby.byMonth(logs);
     // 同一时刻的两条按编号排，同样的记录在每台手机上拆出来的字一模一样
     const order = (a, b) => a.start - b.start || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
     for (const m of Object.keys(months).sort()) parts[`logs-${m}.json`] = JSON.stringify(months[m].sort(order));

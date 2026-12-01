@@ -63,14 +63,9 @@
   };
   const isMap = (x) => Boolean(x) && typeof x === 'object' && !Array.isArray(x);
   const fp = (json) => `${json.length}:${hash(json)}`;
-  // 和云同步按月分文件一样按 UTC 的月份
-  const monthOf = (ms) => new Date(ms).toISOString().slice(0, 7);
-
-  /** 按月分好的日常记录：{ '2026-10': '[…]' } */
+  /** 按月分好的日常记录：{ '2026-10': '[…]' }（和云同步一样按 Baby.baby.byMonth 分） */
   function monthsOf(logs) {
-    const out = {};
-    for (const l of logs) (out[monthOf(l.start)] = out[monthOf(l.start)] || []).push(l);
-    return Object.fromEntries(Object.entries(out).map(([m, list]) => [m, JSON.stringify(list)]));
+    return Object.fromEntries(Object.entries(Baby.baby.byMonth(logs)).map(([m, list]) => [m, JSON.stringify(list)]));
   }
 
   function withoutLogs(state) {

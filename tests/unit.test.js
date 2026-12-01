@@ -3217,6 +3217,17 @@ function threeMonths() {
   return s;
 }
 
+test('日常记录按 UTC 月份分组只有一份：本机存储和云同步分出来的月份一样', () => {
+  const b = newborn('2026-01-15');
+  // 北京时间 11 月 1 日 07:00 是 UTC 10 月 31 日：两边都要算到十月
+  const edge = Date.UTC(2026, 9, 31, 23, 0);
+  b.logs = [{ id: 'dp-a', type: 'diaper', start: edge, pee: true, poo: false, color: '', note: '' }, { id: 'dp-b', type: 'diaper', start: Date.UTC(2026, 10, 1, 1, 0), pee: true, poo: false, color: '', note: '' }];
+  eq(Object.keys(Bb.byMonth(b.logs)), ['2026-10', '2026-11']);
+  const s = fullState();
+  s.baby = b;
+  eq(Object.keys(Sy.split(s)).filter((n) => n.startsWith('logs-')).sort(), ['logs-2026-10.json', 'logs-2026-11.json'], '云同步的文件按同样的月份');
+});
+
 test('本机存储：日常记录按月搬进 IndexedDB；搬的时候新记的也不丢，没写完就关掉也不丢', () => {
   const LS = fakeLocalStorage();
   globalThis.localStorage = LS;
