@@ -10,4 +10,6 @@ status=0
 echo "伦敦时区（有夏令时）："
 TZ=Europe/London "$JSC" tests/unit.test.js || status=1
 "$JSC" tests/sw.test.js || status=1
+# 生成数据的两个脚本里不联网的那部分（python3 也是 macOS 自带的）；-B 不在 scripts/ 里留缓存
+python3 -B tests/scripts_test.py || status=1
 exit $status

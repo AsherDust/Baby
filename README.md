@@ -56,7 +56,7 @@ Then open <http://localhost:8000>.
 ## Tests
 
 ```sh
-sh tests/run.sh                    # logic tests (also in the London time zone, for daylight saving) and the offline cache, using the JavaScriptCore that ships with macOS
+sh tests/run.sh                    # logic tests (also in the London time zone, for daylight saving), the offline cache and the offline parts of scripts/, using the JavaScriptCore and python3 that ship with macOS
 sh tests/browser/run.sh            # every page test in headless Chrome
 sh tests/browser/run.sh records sync contrast:dark   # only these; :dark runs the page in dark mode
 sh tests/browser/shot.sh today 390x844 's=main&w=390' 2   # screenshot to /tmp/baby-shots/today.png
