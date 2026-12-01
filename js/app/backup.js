@@ -23,8 +23,7 @@
     try {
       const t = new Date(JSON.parse(text).exportedAt);
       if (Number.isNaN(t.getTime())) return '';
-      const pad = (n) => String(n).padStart(2, '0');
-      return `${D.formatDate(D.localISO(t), { relativeTo: ui.today })} ${pad(t.getHours())}:${pad(t.getMinutes())}`;
+      return app.dayTime(t.getTime(), ui.today);
     } catch (e) {
       return '';
     }

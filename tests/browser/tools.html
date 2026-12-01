@@ -61,6 +61,14 @@ iframe.onload = async () => {
     f.elements.dueDate.value = '2026-11-30';
     f.requestSubmit();
 
+    // ---- 「今天 09:30」这样的时刻写法：各页共用一份 ----
+    {
+      const at = (iso, h, m) => new w.Date(`${iso}T${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:00`).getTime();
+      const dt = w.Baby.app.dayTime;
+      log([dt(at('2026-10-12', 9, 5), '2026-10-12'), dt(at('2026-10-11', 21, 30), '2026-10-12'), dt(at('2026-10-03', 8, 0), '2026-10-12'), dt(at('2025-12-31', 23, 59), '2026-10-12')].join('|')
+        === '今天 09:05|昨天 21:30|10月3日 08:00|2025年12月31日 23:59', '时刻写法：今天、昨天、日期，不是这一年的带年份');
+    }
+
     // ---- 数胎动 ----
     log(!$('.tool-menu'), '首页不再罗列小工具');
     await nav('#/tools');

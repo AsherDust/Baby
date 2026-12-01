@@ -66,6 +66,12 @@
   const clamp01 = (n) => Math.min(Math.max(n, 0), 1);
   const pad2 = (n) => String(n).padStart(2, '0');
   const hhmm = (t) => `${pad2(new Date(t).getHours())}:${pad2(new Date(t).getMinutes())}`;
+  /** 某个时刻：「今天 09:30」「昨天 21:10」「10月3日 08:00」，不在 ref 那年的带上年份；ref 是拿来比的那天（YYYY-MM-DD） */
+  const dayTime = (t, ref) => {
+    const day = D.localISO(new Date(t));
+    const diff = D.diffDays(day, ref);
+    return `${diff === 0 ? '今天' : diff === 1 ? '昨天' : D.formatDate(day, { relativeTo: ref })} ${hhmm(t)}`;
+  };
   const notifyPermission = () => ('Notification' in window ? Notification.permission : 'unsupported');
   // 每次都现查，不缓存：从浏览器「添加到主屏幕」后再打开，结果就变了
   const isStandalone = () => navigator.standalone === true || window.matchMedia('(display-mode: standalone)').matches;
@@ -139,7 +145,7 @@
 
   Object.assign(app, {
     root, toastBox, settingsDialog, checkupDialog, medDialog, sheetDialog, DIALOGS, SECTIONS, TABS, SUB_VIEWS, SUB_NAMES, subName,
-    WEIGHTS_SHOWN, JOURNAL_SHOWN, BAG_REMIND_FROM, BAG_READY_BY, KICKS_FROM, TERM_FROM, esc, kg, kgDiff, clamp01, pad2, hhmm,
+    WEIGHTS_SHOWN, JOURNAL_SHOWN, BAG_REMIND_FROM, BAG_READY_BY, KICKS_FROM, TERM_FROM, esc, kg, kgDiff, clamp01, pad2, hhmm, dayTime,
     notifyPermission, isStandalone, isIOS, isWeChat, isMobile, isTouch, atRisk, ui, storyTexts, afterRender, greeting
   });
 })();

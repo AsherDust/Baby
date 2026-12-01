@@ -5,7 +5,7 @@
   // 本机只记仓库设置、Token 和由密码算出来的钥匙，不存密码；这些不进备份文件
   const { dates: D, model: M, storage: S, merge: Mg, sync: Sy, art: A, i18n: { t }, app } = globalThis.Baby;
   const {
-    sheetDialog, settingsDialog, esc, ui, hhmm, render, showDialog, dialogHead, closeDialog, formError, toast, oops,
+    sheetDialog, settingsDialog, esc, ui, hhmm, dayTime, render, showDialog, dialogHead, closeDialog, formError, toast, oops,
   } = app;
 
   const KEY = `${S.KEY}:cloud`;
@@ -637,8 +637,7 @@
 
   function lastText() {
     if (!config || !config.last) return '';
-    const day = D.localISO(new Date(config.last));
-    return `${day === ui.today ? '今天' : D.formatDate(day)} ${hhmm(config.last)}`;
+    return dayTime(config.last, ui.today);
   }
 
   function statusText() {

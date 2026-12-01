@@ -2,7 +2,7 @@
   'use strict';
   // 「工具」页：工具目录、数胎动、宫缩计时、能不能吃、待产包（孕期食谱在 recipes.js）
   const { dates: D, content: C, model: M, baby: Bb, babyBook: BB, babyFood: FOOD, art: A, app } = globalThis.Baby;
-  const { subName, BAG_REMIND_FROM, BAG_READY_BY, KICKS_FROM, TERM_FROM, esc, pad2, hhmm, ui, storyStatus, recipeStatus, afterRender } = app;
+  const { subName, BAG_REMIND_FROM, BAG_READY_BY, KICKS_FROM, TERM_FROM, esc, pad2, dayTime, ui, storyStatus, recipeStatus, afterRender } = app;
 
   /** 今天（按真实时钟）数完的几次，新的在前 */
   function todayKicks(now) {
@@ -241,12 +241,7 @@
   }
 
   /** 今天 08:30 / 昨天 22:10 / 10月3日 09:00 */
-  function whenText(t, now) {
-    const day = D.localISO(new Date(t));
-    const diff = D.diffDays(day, D.localISO(new Date(now)));
-    const label = diff === 0 ? '今天' : diff === 1 ? '昨天' : D.formatDate(day);
-    return `${label} ${hhmm(t)}`;
-  }
+  const whenText = (t, now) => dayTime(t, D.localISO(new Date(now)));
 
   /** 45 秒 / 6 分 30 秒 / 5 分钟 / 1 小时 20 分 */
   function spanText(ms) {

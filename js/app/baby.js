@@ -3,7 +3,7 @@
   // 「宝宝」页的日常（记一笔、当天小结、存奶、最近 7 天）和宝宝出生后的首页；孕晚期首页上「宝宝出生了吗」那块也在这里。
   // 成长、疫苗、体检、健康、辅食几页在 baby-pages.js
   const { dates: D, baby: Bb, babyBook: BOOK, babyFood: FOOD, recipeBook: RB, chart: Chart, art: A, app } = globalThis.Baby;
-  const { esc, ui, hhmm, TERM_FROM, todoMood, todoMoodCare, todoMeal, recipeDot } = app;
+  const { esc, ui, hhmm, dayTime, TERM_FROM, todoMood, todoMoodCare, todoMeal, recipeDot } = app;
 
   const LEVEL_NAMES = { cool: '偏低', normal: '正常', low: '低热', mid: '中等发热', high: '高热' };
   const siteName = Object.fromEntries(BOOK.feverSites.map(([id, name]) => [id, name]));
@@ -40,11 +40,7 @@
   }
 
   /** 今天 08:30 / 昨天 22:10 / 10月3日 09:00 */
-  function whenText(ms, now) {
-    const day = Bb.dayOf(ms);
-    const diff = D.diffDays(day, Bb.dayOf(now));
-    return `${diff === 0 ? '今天' : diff === 1 ? '昨天' : D.formatDate(day)} ${hhmm(ms)}`;
-  }
+  const whenText = (ms, now) => dayTime(ms, Bb.dayOf(now));
 
   function feedingTip() {
     const m = ageNow().months;
