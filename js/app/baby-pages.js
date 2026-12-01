@@ -9,8 +9,7 @@
   } = app;
 
   const VIEWS = [['', '日常'], ['growth', '成长'], ['vaccines', '疫苗'], ['exams', '体检'], ['health', '健康'], ['food', '辅食']];
-  const tagName = Object.fromEntries(FOOD.tags);
-  const allergenName = Object.fromEntries(FOOD.allergens);
+  const { babyFoodTagName: tagName, babyAllergenName: allergenName } = app;
   const kid = () => app.state.baby;
 
   // ---------- 宝宝页 ----------

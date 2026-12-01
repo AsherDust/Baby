@@ -170,7 +170,7 @@
     const recent = Bb.logsIn(b, Bb.dayStart(since), Bb.dayStart(D.addDays(today, 1)));
     const when = (l) => `${D.formatDate(Bb.dayOf(l.start))} ${app.hhmm(l.start)}`;
     const temps = recent.filter((l) => l.type === 'temp').reverse();
-    const siteName = Object.fromEntries(BB.feverSites);
+    const siteName = app.babySiteName;
     const tempTable = temps.length
       ? table(['时间', '体温', '量的哪里'], temps.map((l) => `<tr class="${Bb.isFever(Bb.tempOf(BB, b, l)) ? 'rp-high' : ''}"><td>${when(l)}</td><td>${l.value}℃</td><td>${siteName[l.site] || ''}</td></tr>`))
       : '';

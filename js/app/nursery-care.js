@@ -129,8 +129,7 @@
     const months = b ? Bb.ageOf(b.birthDate, ui.today).months : null;
     const fresh = b ? Bb.newFoods(FOOD, b, r) : [];
     const stage = BOOK.foodStages.find((s) => s.from === r.stage);
-    const tagName = Object.fromEntries(FOOD.tags);
-    const allergenName = Object.fromEntries(FOOD.allergens);
+    const { babyFoodTagName: tagName, babyAllergenName: allergenName } = app;
     sheetDialog.innerHTML = `
       <div class="dialog-body recipe-sheet" data-id="${r.id}">
         ${dialogHead(`${babyFoodDot(r)}${esc(r.name)}`, `${stage.name}起 · 约 ${r.minutes} 分钟`)}

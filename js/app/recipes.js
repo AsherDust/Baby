@@ -252,5 +252,5 @@
       </li>`;
   }
 
-  Object.assign(app, { recipeContext: context, recipeDot, recipeStatus, todoMeal, viewRecipesTool, viewLibraryResults });
+  Object.assign(app, { recipeKindName: kindName, recipeTagName: tagName, recipeContext: context, recipeDot, recipeStatus, todoMeal, viewRecipesTool, viewLibraryResults });
 })();

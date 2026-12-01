@@ -7,6 +7,9 @@
 
   const LEVEL_NAMES = { cool: '偏低', normal: '正常', low: '低热', mid: '中等发热', high: '高热' };
   const siteName = Object.fromEntries(BOOK.feverSites.map(([id, name]) => [id, name]));
+  // 辅食的标签、过敏原叫什么（baby-pages.js、nursery-care.js 也用）
+  const foodTagName = Object.fromEntries(FOOD.tags);
+  const allergenName = Object.fromEntries(FOOD.allergens);
   const colorOf = (id) => BOOK.pooColors.find((c) => c[0] === id) || null;
   const foodColors = { ...RB.colors, ...FOOD.colors };
   const foodDot = (r) => recipeDot(r, foodColors);
@@ -496,7 +499,7 @@
   Object.assign(app, {
     viewBornCard, viewBabyBanner, viewBabyHero, babyLive, drawTrend, babyMinText: minText, babyLogInfo: logInfo, babyFoodDot: foodDot,
     // baby-pages.js 里的几页也要用
-    babyAgeNow: ageNow, babyWho: who, babySexName: sexName, babyWhenText: whenText, babyLevelNames: LEVEL_NAMES, babySiteName: siteName,
+    babyAgeNow: ageNow, babyWho: who, babySexName: sexName, babyWhenText: whenText, babyLevelNames: LEVEL_NAMES, babySiteName: siteName, babyFoodTagName: foodTagName, babyAllergenName: allergenName,
     babyExamWhen: examWhen, babyVaccineWhen: vaccineWhen, viewBabyLogRow: viewLogRow, viewBabyDaily: viewDaily
   });
 })();

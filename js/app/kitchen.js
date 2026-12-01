@@ -3,11 +3,10 @@
   // 孕期食谱的按钮：看做法、换一道、收藏、忌口、放进菜单，买菜清单打勾和发给家人
   const { dates: D, recipes: R, recipeBook: BOOK, art: A, app } = globalThis.Baby;
   const {
-    sheetDialog, esc, isTouch, ui, render, showDialog, dialogHead, toast, oops, say, cheer, persist, recipeContext, recipeDot
+    sheetDialog, esc, isTouch, ui, render, showDialog, dialogHead, toast, oops, say, cheer, persist, recipeContext, recipeDot,
+    recipeKindName: kindName, recipeTagName: tagName,
   } = app;
 
-  const kindName = Object.fromEntries(R.KINDS.map((k) => [k.id, k.name]));
-  const tagName = Object.fromEntries(R.TAGS.map((t) => [t.id, t.name]));
   const mealName = Object.fromEntries(R.MEALS.map((m) => [m.id, m.name]));
   const meals = () => app.state.meals;
   const dateOf = () => D.addDays(ui.today, ui.recipeDay);
