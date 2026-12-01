@@ -133,16 +133,13 @@
       </article>`;
   }
 
-  const GAIN_NOTE = {
-    ok: '，在推荐范围内',
-    high: '，比推荐长得快 · <a class="link" href="#/records/weight">看看</a>',
-    low: '，比推荐长得慢 · <a class="link" href="#/records/weight">看看</a>',
-  };
+  // 不在范围里的给个链接去看看
+  const gainNote = (level) => `，${app.GAIN_LEVELS[level]}${level === 'ok' ? '' : ' · <a class="link" href="#/records/weight">看看</a>'}`;
 
   function todoWeight(ws, gain) {
     if (ws.todayEntry) {
       const parts = [ws.previous ? `比 ${D.formatDate(ws.previous.date)} ${kgDiff(ws.change)} kg` : '第一条记录，之后就能看到变化啦'];
-      if (ws.gain != null) parts.push(`孕期累计 <strong>${kgDiff(ws.gain)}</strong> kg${gain ? GAIN_NOTE[gain.level] : ''}`);
+      if (ws.gain != null) parts.push(`孕期累计 <strong>${kgDiff(ws.gain)}</strong> kg${gain ? gainNote(gain.level) : ''}`);
       return `
         <li class="todo-item is-done">
           <span class="todo-icon">${A.icon.check}</span>

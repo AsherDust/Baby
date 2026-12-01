@@ -5,7 +5,7 @@
   const {
     dates: D, content: C, model: M, chart: Chart, baby: Bb, babyBook: BB, babyFood: FOOD, growthStandard: STD, journal: J, art: A, app,
   } = globalThis.Baby;
-  const { esc, ui, kg, kgDiff, placentaText, babyExamWhen: examWhen, babyVaccineWhen: vaccineWhen } = app;
+  const { esc, ui, kg, kgDiff, num1, GAIN_LEVELS, placentaText, babyExamWhen: examWhen, babyVaccineWhen: vaccineWhen } = app;
 
   const W = 640;
   const row = (label, value) => (value ? `<tr><th>${label}</th><td>${value}</td></tr>` : '');
@@ -17,7 +17,6 @@
       ${note ? `<p class="rp-note">${note}</p>` : ''}
     </section>` : '');
   const table = (head, rows) => `<table class="rp-table"><thead><tr>${head.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table>`;
-  const num1 = (n) => String(Math.round(n * 10) / 10);
 
   function viewReportTool() {
     const b = app.state.baby;
@@ -58,7 +57,7 @@
 
     let weight = '';
     if (ws.latest) {
-      const level = gain ? `，${{ ok: '在推荐范围内', high: '比推荐长得快', low: '比推荐长得慢' }[gain.level]}（这时推荐累计 ${num1(gain.range[0])}～${num1(gain.range[1])} kg）` : '';
+      const level = gain ? `，${GAIN_LEVELS[gain.level]}（这时推荐累计 ${num1(gain.range[0])}～${num1(gain.range[1])} kg）` : '';
       weight = `
         <p>最近一次 ${D.formatDate(ws.latest.date, { year: true })}：<b>${kg(ws.latest.kg)} kg</b>${ws.gain != null ? `，孕期累计 ${kgDiff(ws.gain)} kg${level}` : ''}。</p>
         <div class="rp-chart">${Chart.weight({ weights: s.weights, dueDate: p.dueDate, preWeight: p.preWeight, plan: plan && plan.applies ? plan : null, today, width: W, height: 240 })}</div>`;

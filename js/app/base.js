@@ -64,6 +64,10 @@
   const kg = M.formatKg;
   const kgDiff = M.formatKgDiff;
   const clamp01 = (n) => Math.min(Math.max(n, 0), 1);
+  /** 一位小数，整数不带 .0 */
+  const num1 = (n) => String(Math.round(n * 10) / 10);
+  /** 孕期增重和推荐范围比（M.gainStatus 的 level） */
+  const GAIN_LEVELS = { ok: '在推荐范围内', high: '比推荐长得快', low: '比推荐长得慢' };
   const pad2 = (n) => String(n).padStart(2, '0');
   const hhmm = (t) => `${pad2(new Date(t).getHours())}:${pad2(new Date(t).getMinutes())}`;
   /** 某个时刻：「今天 09:30」「昨天 21:10」「10月3日 08:00」，不在 ref 那年的带上年份；ref 是拿来比的那天（YYYY-MM-DD） */
@@ -145,7 +149,7 @@
 
   Object.assign(app, {
     root, toastBox, settingsDialog, checkupDialog, medDialog, sheetDialog, DIALOGS, SECTIONS, TABS, SUB_VIEWS, SUB_NAMES, subName,
-    WEIGHTS_SHOWN, JOURNAL_SHOWN, BAG_REMIND_FROM, BAG_READY_BY, KICKS_FROM, TERM_FROM, esc, kg, kgDiff, clamp01, pad2, hhmm, dayTime,
+    WEIGHTS_SHOWN, JOURNAL_SHOWN, BAG_REMIND_FROM, BAG_READY_BY, KICKS_FROM, TERM_FROM, esc, kg, kgDiff, clamp01, num1, GAIN_LEVELS, pad2, hhmm, dayTime,
     notifyPermission, isStandalone, isIOS, isWeChat, isMobile, isTouch, atRisk, ui, storyTexts, afterRender, greeting
   });
 })();

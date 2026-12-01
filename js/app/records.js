@@ -2,10 +2,7 @@
   'use strict';
   // 「记录」页：体重、用药、血压、血糖，以及妈妈的变化和每周变化
   const { dates: D, content: C, model: M, art: A, app } = globalThis.Baby;
-  const { WEIGHTS_SHOWN, esc, kg, kgDiff, clamp01, hhmm, ui } = app;
-
-  const GAIN_HEAD = { ok: '在推荐范围内', high: '比推荐长得快', low: '比推荐长得慢' };
-  const num1 = (n) => String(Math.round(n * 10) / 10);
+  const { WEIGHTS_SHOWN, esc, kg, kgDiff, clamp01, num1, GAIN_LEVELS, hhmm, ui } = app;
 
   /** 体重卡片上的推荐范围：现在长得怎么样，按孕前 BMI 整个孕期该长多少；宝宝出生后不显示 */
   function viewGainPlan(today) {
@@ -23,7 +20,7 @@
     }[st.level];
     return `
       <div class="gain-plan${st ? ` gain-${st.level}` : ''}">
-        ${st ? `<p><b>${GAIN_HEAD[st.level]}</b>：孕 ${st.weeks} 周累计长 ${num1(st.range[0])}～${num1(st.range[1])} kg 合适，${st.gain >= 0 ? `现在长了 ${kg(st.gain)} kg` : `现在比孕前轻了 ${kg(-st.gain)} kg`}。${advice}</p>` : ''}
+        ${st ? `<p><b>${GAIN_LEVELS[st.level]}</b>：孕 ${st.weeks} 周累计长 ${num1(st.range[0])}～${num1(st.range[1])} kg 合适，${st.gain >= 0 ? `现在长了 ${kg(st.gain)} kg` : `现在比孕前轻了 ${kg(-st.gain)} kg`}。${advice}</p>` : ''}
         <p class="gain-about"><span class="gain-key" aria-hidden="true"></span>孕前 BMI ${plan.bmi}，属于${plan.name}：整个孕期建议长 ${num1(plan.total[0])}～${num1(plan.total[1])} kg，孕中晚期每周 ${plan.weekly[0]}～${plan.weekly[1]} kg。曲线上浅绿色的一片是推荐范围。</p>
       </div>`;
   }
