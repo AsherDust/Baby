@@ -1901,6 +1901,23 @@ test('导出到日历的疫苗和体检：约的日子没过按约的，过了�
   eq([e('m3').from, e('m6').from], [today, '2026-07-15'], '窗口开着没约的放今天，还没到的按窗口开始那天');
 });
 
+test('宝宝的系统通知：约好的疫苗、体检，当天 7 点后、前一天 18 点后各一次，不重复', () => {
+  const b = newborn('2026-01-15');
+  Bb.setVaccine(b, 'ipv-1', { booked: '2026-04-21' });
+  Bb.setExam(b, 'm3', { booked: '2026-04-20' });
+  const notified = {};
+  eq(Bb.pendingNotifications(b, BOOKB, '2026-04-20', 6, notified), [], '7 点前不弹');
+  const morning = Bb.pendingNotifications(b, BOOKB, '2026-04-20', 7, notified);
+  eq(morning.map((n) => n.title), ['今天体检：3 个月体检'], '当天 7 点后：今天的体检');
+  const evening = Bb.pendingNotifications(b, BOOKB, '2026-04-20', 18, notified);
+  eq(evening.map((n) => n.title), ['明天打疫苗：脊灰灭活疫苗第 1 剂', '今天体检：3 个月体检'], '18 点后：明天的疫苗也弹');
+  ok(/预防接种证/.test(evening[0].body) && evening[1].body === BOOKB.examWhere, '说明写带什么、去哪');
+  evening.forEach((n) => { notified[n.key] = '2026-04-20'; });
+  eq(Bb.pendingNotifications(b, BOOKB, '2026-04-20', 21, notified), [], '弹过的不再弹');
+  Bb.setVaccine(b, 'ipv-1', { done: '2026-04-20' });
+  eq(Bb.pendingNotifications(b, BOOKB, '2026-04-21', 8, {}), [], '打完了、没约的都不弹');
+});
+
 test('底部「宝宝」的红点：过了时间的体检和过了时间的疫苗一样算', () => {
   const b = newborn('2026-01-15');
   const allDone = (today) => BOOKB.vaccines.forEach((v) => {

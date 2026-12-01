@@ -318,6 +318,30 @@ const click = async (sel) => { const el = $(sel); if (!el) throw new Error(`找�
     log(baby().extraVaccines.length === 1 && baby().extraVaccines[0].done, '自费疫苗自己加');
     await nav('#/');
     log(/明天打疫苗：卡介苗第 1 剂/.test(text($('.banner'))) && $('.tab-dot'), '首页提醒明天打疫苗，底部「宝宝」有红点');
+    {
+      // 网页通知：宝宝出生后改成提醒约好的疫苗、体检
+      const shown = [];
+      let perm = 'default';
+      const realNotification = w.Notification;
+      const realHours = w.Date.prototype.getHours;
+      function FakeNotification(title, opts) { shown.push({ title, ...opts }); }
+      FakeNotification.requestPermission = () => { perm = 'granted'; return Promise.resolve('granted'); };
+      Object.defineProperty(FakeNotification, 'permission', { get: () => perm });
+      w.Notification = FakeNotification;
+      w.Date.prototype.getHours = () => 20;
+      await nav('#/baby/vaccines');
+      const enable = $('.remind-strip [data-action="enable-notify"]');
+      log(Boolean(enable), '电脑上疫苗页有开启网页通知的按钮');
+      if (enable) enable.click();
+      await wait(0);
+      log(shown.length === 1 && shown[0].title === '明天打疫苗：卡介苗第 1 剂' && !$('.remind-strip [data-action="enable-notify"]'),
+        '开了通知：晚上弹出明天约好的疫苗', JSON.stringify(shown));
+      w.Baby.app.checkNotifications();
+      log(shown.length === 1, '弹过的不再弹');
+      w.Date.prototype.getHours = realHours;
+      w.Notification = realNotification;
+      await nav('#/');
+    }
     log(/下一次体检：产后访视/.test(text($('.panel-today'))) && /10月13日起可以去/.test(text($('.panel-today'))), '首页说下一次体检是产后访视，10月13日起可以去', text($('.panel-today')).slice(0, 200));
 
     // ---- 体检 ----

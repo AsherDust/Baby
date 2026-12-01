@@ -781,6 +781,29 @@
   /** 导出到日历的体检：还没做、窗口还没过的；没约、或者约的日子已经过了的，放在窗口开始那天，那天已经过了就放今天 */
   const calendarExams = (b, book, today) => planned(examRows(b, book, today), today, 'from', (r) => r.status !== 'done' && r.status !== 'late');
 
+  /**
+   * 宝宝的疫苗、体检该弹的系统通知：约好的那天 7 点后一次，前一天 18 点后一次（和孕期产检一样）；
+   * notified 是已经弹过的（state.notified），同一个键不再弹
+   */
+  function pendingNotifications(b, book, today, hour, notified) {
+    const tomorrow = D.addDays(today, 1);
+    const plans = [
+      ...vaccineRows(b, book, today).map((r) => ({ r, key: `vx-${r.id}`, what: `打疫苗：${r.name}第 ${r.dose} 剂`, body: '带上预防接种证；打完在接种门诊留观 30 分钟。' })),
+      ...examRows(b, book, today).map((r) => ({ r, key: `ex-${r.id}`, what: `体检：${r.name}`, body: r.where })),
+    ];
+    const out = [];
+    for (const { r, key, what, body } of plans) {
+      if (r.status === 'done' || !r.booked) continue;
+      let when;
+      if (r.booked === today && hour >= 7) when = ['day', '今天'];
+      else if (r.booked === tomorrow && hour >= 18) when = ['eve', '明天'];
+      else continue;
+      const k = `${key}@${r.booked}#${when[0]}`;
+      if (!notified[k]) out.push({ key: k, title: `${when[1]}${what}`, body });
+    }
+    return out;
+  }
+
   /** 疫苗、体检有没有要宝宝页留意的：今天明天约了的、今天刚好可以打的、过了时间还没记的（底部「宝宝」的红点） */
   function needsAttention(b, book, today) {
     const vaccines = vaccineRows(b, book, today);
@@ -1019,6 +1042,7 @@
     examReminders,
     calendarExams,
     needsAttention,
+    pendingNotifications,
     setExam,
     markPastExams,
     paperRows,

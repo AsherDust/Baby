@@ -4,7 +4,7 @@
   // 日常那页、记一笔和首页在 baby.js
   const { dates: D, baby: Bb, babyBook: BOOK, babyFood: FOOD, growthStandard: STD, chart: Chart, art: A, app } = globalThis.Baby;
   const {
-    esc, ui, babyAgeNow: ageNow, babyWho: who, babySexName: sexName, babyWhenText: whenText, babyLevelNames: LEVEL_NAMES,
+    esc, ui, notifyPermission, isMobile, babyAgeNow: ageNow, babyWho: who, babySexName: sexName, babyWhenText: whenText, babyLevelNames: LEVEL_NAMES,
     babySiteName: siteName, babyFoodDot: foodDot, babyExamWhen: examWhen, babyVaccineWhen: vaccineWhen, viewBabyLogRow: viewLogRow, viewBabyDaily: viewDaily,
   } = app;
 
@@ -185,6 +185,7 @@
       <div class="remind-strip">
         <p>${A.icon.syringe}<span>${nextText}</span></p>
         ${next || late.length ? `<button type="button" class="pill pill-btn" data-action="vaccine-ics">${A.icon.calendarPlus}导入手机日历</button>` : ''}
+        ${!isMobile() && notifyPermission() === 'default' ? `<button type="button" class="pill pill-btn" data-action="enable-notify">${A.icon.bell}约好的日子弹通知</button>` : ''}
       </div>
       <article class="card baby-vaccines" aria-label="国家免疫规划疫苗">
         ${done.length ? `

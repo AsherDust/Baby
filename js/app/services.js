@@ -1,7 +1,7 @@
 (function () {
   'use strict';
   // 提示条、保存、导出文件、读表单
-  const { dates: D, content: C, model: M, storage: S, calendar: Cal, art: A, i18n: { t }, app } = globalThis.Baby;
+  const { dates: D, content: C, model: M, baby: Bb, babyBook: BB, storage: S, calendar: Cal, art: A, i18n: { t }, app } = globalThis.Baby;
   const { toastBox, esc, kg, notifyPermission, isTouch, ui, GL_TAGS, glText, render } = app;
 
   // ---------- 提示条 ----------
@@ -261,9 +261,11 @@
   }
 
   function checkNotifications() {
-    // 宝宝出生后不再提醒孕期产检
-    if (!app.state || app.state.baby || notifyPermission() !== 'granted') return;
-    const list = M.pendingNotifications(app.state, ui.today, new Date().getHours());
+    if (!app.state || notifyPermission() !== 'granted') return;
+    // 宝宝出生后不再提醒孕期产检，改成提醒约好的疫苗和体检
+    const hour = new Date().getHours();
+    const list = app.state.baby ? Bb.pendingNotifications(app.state.baby, BB, ui.today, hour, app.state.notified)
+      : M.pendingNotifications(app.state, ui.today, hour);
     if (!list.length) return;
     for (const n of list) {
       try {
