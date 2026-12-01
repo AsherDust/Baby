@@ -1,7 +1,8 @@
 (function () {
   'use strict';
   // 给人看的话按键从词典里取（词典在 lang/ 下，现在只有中文）。
-  // 核心逻辑不拼句子，返回 msg(键, 参数)；界面用 t() 变成这台手机的语言
+  // 核心逻辑应该不拼句子，返回 msg(键, 参数)；界面用 t() 变成这台手机的语言。
+  // 还没搬完：dates、model、baby、calendar、chart 等还有直接拼的中文，搬完的列在单元测试的 NO_CHINESE 里
   const Baby = globalThis.Baby || (globalThis.Baby = {});
   const LANG = 'zh';
 

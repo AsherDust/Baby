@@ -1,7 +1,7 @@
 (function () {
   'use strict';
   // 中文词典。键按模块分组（due.*、med.*、merge.*……），{名字} 换成参数。
-  // 新写的话先在这里加键，界面里用 Baby.i18n.t(键, 参数)；核心逻辑返回 Baby.i18n.msg(键, 参数)
+  // 新写的话先在这里加键，界面里用 Baby.i18n.t(键, 参数)；核心逻辑返回 Baby.i18n.msg(键, 参数)（还没搬完的地方见 js/core/i18n.js）
   const Baby = globalThis.Baby || (globalThis.Baby = {});
   (Baby.lang || (Baby.lang = {})).zh = {
     // 好几种表单共用的
