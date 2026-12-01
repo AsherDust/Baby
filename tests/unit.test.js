@@ -66,6 +66,13 @@ test('记「删过」用的标签都在合并的表里：写错一个字，删�
   eq(bad, [], '不在合并表里的标签');
 });
 
+test('孕期跨过闰年的 2 月 29 日：预产期、孕周、某个孕周的日子都算上这一天', () => {
+  const due = D.dueFromLmp('2027-11-01');
+  eq([due, D.lmpFromDue(due)], ['2028-08-07', '2027-11-01'], '末次月经 2027-11-01 加 280 天，中间有 2028-02-29');
+  eq(['2028-02-28', '2028-02-29', '2028-03-01'].map((d) => D.gestation(due, d)), [{ days: 119, weeks: 17, day: 0 }, { days: 120, weeks: 17, day: 1 }, { days: 121, weeks: 17, day: 2 }]);
+  eq(D.dateAtGestation(due, 120), '2028-02-29');
+});
+
 test('isISODate 能识别闰年和非法日期', () => {
   eq(D.isISODate('2028-02-29'), true);
   eq(D.isISODate('2026-02-29'), false);
