@@ -370,6 +370,15 @@ save(seed);
     w.Baby.model.upsertWeight(w.Baby.app.state, '2026-10-12', 55.5);
     w.Baby.app.persist();
     log(state().edits['weight:2026-10-12'] > Date.now() - 60000, '这台改过的保存时记下时间', JSON.stringify(state().edits));
+
+    // ---- 地址栏的 ?today= 不是合法日期：不理它，用真实的今天 ----
+    for (const bad of ['2026-02-30', 'tomorrow', '2026-1-5']) {
+      await open(`../../index.html?noidb&today=${bad}`);
+      const real = w.Baby.dates.localISO(new w.Date());
+      log(w.Baby.app.ui.today === real && w.Baby.dates.today() === real, `?today=${bad} 不是合法日期：用真实的今天`, `${w.Baby.app.ui.today} vs ${real}`);
+    }
+    await open(APP);
+    log(w.Baby.app.ui.today === TODAY, '合法的 ?today= 照用');
   } catch (e) {
     log(false, '脚本异常', `${e.message}\n${e.stack}`);
   }
