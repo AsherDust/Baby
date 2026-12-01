@@ -11,9 +11,6 @@
 
 .recipe-avoid { margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--line-strong); }
 .recipe-avoid summary { display: inline-flex; align-items: center; min-height: 32px; font-size: 13.5px; color: var(--honey-deep); cursor: pointer; list-style: none; }
-.recipe-avoid summary::-webkit-details-marker { display: none; }
-.recipe-avoid summary::before { content: "▸"; display: inline-block; margin-right: 6px; transition: transform 0.15s; }
-.recipe-avoid[open] summary::before { transform: rotate(90deg); }
 .recipe-avoid .hint { margin-top: 6px; }
 .recipe-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .recipe-avoid .recipe-chips { margin-top: 8px; }

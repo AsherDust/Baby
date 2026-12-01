@@ -278,9 +278,10 @@ input::placeholder, textarea::placeholder { color: var(--placeholder); }
 .fineprint { margin: 14px 0 0; font-size: 12px; color: var(--ink-3); }
 
 .lmp summary { font-size: 13px; color: var(--honey-deep); cursor: pointer; list-style: none; }
-.lmp summary::-webkit-details-marker { display: none; }
-.lmp summary::before { content: "▸"; display: inline-block; margin-right: 6px; transition: transform 0.15s; }
-.lmp[open] summary::before { transform: rotate(90deg); }
+/* 折叠块前面的小三角：展开时转下来。用到的几处都列在这里，别处不再写 */
+:is(.lmp, .recipe-avoid, .vx-done-list, .food-rules, .food-tried) summary::-webkit-details-marker { display: none; }
+:is(.lmp, .recipe-avoid, .vx-done-list, .food-rules, .food-tried) summary::before { content: "▸"; display: inline-block; margin-right: 6px; transition: transform 0.15s; }
+:is(.lmp, .recipe-avoid, .vx-done-list, .food-rules, .food-tried)[open] summary::before { transform: rotate(90deg); }
 .lmp-row { display: flex; gap: 8px; margin: 10px 0 6px; }
 .lmp-row input { flex: 1; }
 .lmp-row .btn { height: 42px; }

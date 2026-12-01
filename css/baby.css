@@ -162,9 +162,6 @@ button.ms-open:hover { background: var(--honey-glow); }
 .vx-late .vx-status { color: var(--alert-ink); }
 .vx-done-list { margin-bottom: 14px; padding-bottom: 6px; border-bottom: 1px dashed var(--line-strong); }
 .vx-done-list summary, .food-rules summary, .food-tried summary { list-style: none; }
-.vx-done-list summary::-webkit-details-marker, .food-rules summary::-webkit-details-marker, .food-tried summary::-webkit-details-marker { display: none; }
-.vx-done-list summary::before, .food-rules summary::before, .food-tried summary::before { content: "▸"; display: inline-block; margin-right: 6px; transition: transform 0.15s; }
-.vx-done-list[open] summary::before, .food-rules[open] summary::before, .food-tried[open] summary::before { transform: rotate(90deg); }
 .vx-done-list summary { display: inline-flex; align-items: center; min-height: 32px; font-size: 13.5px; color: var(--leaf-deep); cursor: pointer; }
 .vx-done-list .vx-list { margin-top: 4px; }
 .ex-name { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 4px; }
