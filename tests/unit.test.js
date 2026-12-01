@@ -2056,6 +2056,16 @@ test('底部「宝宝」的红点：过了时间的体检和过了时间的疫�
   eq(Bb.needsAttention(b, BOOKB, '2026-03-01'), true, '明天约了体检：有红点');
 });
 
+test('月龄的边界：满 13 个月那天起才算出牙晚；2 月 29 日、月底出生的按那个月的最后一天算满月', () => {
+  const b = newborn('2026-01-15');
+  const late = (on) => Bb.teethSummary(Bb.teethRows(b, BOOKB, on), b, BOOKB, on).late;
+  eq([late('2027-02-14'), late('2027-02-15')], [false, true], '前一天还不算，满 13 个月那天算');
+  eq([Bb.addMonths('2028-01-31', 1), Bb.addMonths('2028-02-29', 12), Bb.addMonths('2028-02-29', 48)], ['2028-02-29', '2029-02-28', '2032-02-29'], '月底出生：落在那个月的最后一天');
+  eq(['2029-02-27', '2029-02-28'].map((d) => Bb.ageOf('2028-02-29', d).months), [11, 12], '闰年 2 月 29 日出生：平年的 2 月 28 日满 1 岁');
+  const leap = newborn('2028-02-29');
+  eq(Bb.vaccineRows(leap, BOOKB, '2028-03-01').find((r) => r.id === 'mmr-1').due, '2028-10-29', '疫苗的日子也按这个算');
+});
+
 test('长牙：20 颗，按月龄标出这阵子会长的；记下第一颗时里程碑跟着记；满 13 个月还没长算晚', () => {
   const b = newborn('2026-01-15');
   let rows = Bb.teethRows(b, BOOKB, '2026-08-20');
