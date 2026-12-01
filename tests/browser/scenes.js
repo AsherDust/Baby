@@ -54,12 +54,13 @@ function seedScene(scene) {
   }
   const MIN = 60000;
   const now = Date.now();
-  const session = (id, daysAgo, hour, gaps, minutes = 60) => {
+  // start：这次从什么时候开始数；没给就是 daysAgo 天前的 hour 点整
+  const session = (id, daysAgo, hour, gaps, minutes = 60, start = null) => {
     const d = new Date(now - daysAgo * 86400000);
     d.setHours(hour, 0, 0, 0);
-    const start = d.getTime();
-    let t = start;
-    return { id, start, end: start + minutes * MIN, taps: gaps.map((g) => (t += g * MIN)) };
+    const from = start ?? d.getTime();
+    let t = from;
+    return { id, start: from, end: from + minutes * MIN, taps: gaps.map((g) => (t += g * MIN)) };
   };
   if (name === 'late') {
     s.kicks = [
@@ -68,7 +69,8 @@ function seedScene(scene) {
       session('k3', 2, 20, [2, 6, 9, 7, 6, 8, 6, 6, 5]),
       session('k4', 1, 21, [4, 6, 6, 3, 7, 9, 8]),
       session('k5', 1, 13, [5, 8, 12], 25),
-      session('k6', 0, Math.max(new Date(now).getHours() - 2, 0), [2, 7, 1, 8, 6, 9, 7]),
+      // 最近这次：2 小时前开始数满 1 小时，什么时候跑都已经数完、胎动都在过去（以前按「几点整」算，半夜跑会落在以后）
+      session('k6', 0, 0, [2, 7, 1, 8, 6, 9, 7], 60, now - 2 * 60 * MIN),
     ];
   }
   if (name === 'baby' || name === 'baby-7m') {
