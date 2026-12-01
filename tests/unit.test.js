@@ -1931,6 +1931,14 @@ test('宝宝的系统通知：约好的疫苗、体检，当天 7 点后、前�
   eq(Bb.pendingNotifications(b, BOOKB, '2026-04-21', 8, {}), [], '打完了、没约的都不弹');
 });
 
+test('宝宝的体重、身长、头围：和孕期体重一样只认普通小数，单位只认这一项的', () => {
+  const p = Bb.parseMetric;
+  eq([p('weight', '3.25'), p('weight', '3.25kg'), p('weight', '6.5斤'), p('weight', '3，2'), p('weight', 3.256)], [3.25, 3.25, 3.25, 3.2, 3.26], '能认的写法');
+  eq([p('weight', '1e1'), p('weight', '0x10'), p('weight', '3.256'), p('weight', '3cm'), p('weight', '斤'), p('weight', 'abc斤')], [null, null, null, null, null, null], '科学计数、十六进制、三位小数、体重写 cm、斤前面没数都不认');
+  eq([p('length', '50.5cm'), p('length', '50厘米'), p('head', '35'), p('length', '50kg')], [50.5, 50, 35, null], '身长头围只认 cm');
+  eq([M.parseKg('1e1'), M.parseKg('3.256'), M.parseKg('104斤')], [null, null, 52], '孕期体重同一套规则');
+});
+
 test('底部「宝宝」的红点：过了时间的体检和过了时间的疫苗一样算', () => {
   const b = newborn('2026-01-15');
   const allDone = (today) => BOOKB.vaccines.forEach((v) => {

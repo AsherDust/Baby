@@ -2,7 +2,7 @@
   'use strict';
   const Baby = globalThis.Baby || (globalThis.Baby = {});
   const D = Baby.dates;
-  const { text, isBlank, isClock, isTime, toNumber, newId, byStart } = Baby.util;
+  const { text, isBlank, isClock, isTime, decimal, toNumber, newId, byStart } = Baby.util;
   const { msg } = Baby.i18n;
   const C = Baby.content;
   const St = Baby.stories;
@@ -75,7 +75,7 @@
   /** 56.2 / "56,2" / "56.2kg" / "112斤" → 千克数；不合理的返回 null */
   function parseKg(input) {
     if (typeof input === 'number') return input >= KG_MIN && input <= KG_MAX ? round2(input) : null;
-    let s = String(input ?? '').trim().replace(/[,，]/, '.');
+    let s = String(input ?? '').trim();
     let factor = 1;
     if (/(kg|公斤|千克)$/i.test(s)) {
       s = s.replace(/\s*(kg|公斤|千克)$/i, '');
@@ -83,8 +83,9 @@
       factor = 0.5;
       s = s.replace(/\s*斤$/, '');
     }
-    if (!/^\d{1,3}(\.\d{1,2})?$/.test(s)) return null;
-    const kg = round2(Number(s) * factor);
+    const n = decimal(s);
+    if (n == null) return null;
+    const kg = round2(n * factor);
     return kg >= KG_MIN && kg <= KG_MAX ? kg : null;
   }
 

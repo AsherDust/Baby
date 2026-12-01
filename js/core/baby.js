@@ -4,7 +4,7 @@
   // 疫苗日程，里程碑，辅食推荐。内容在 data/baby.js、data/baby-food.js，生长标准在 data/growth.js，这里不碰页面
   const Baby = globalThis.Baby || (globalThis.Baby = {});
   const D = Baby.dates;
-  const { pad: pad2, text, isBlank, isClock, isTime, toNumber, newId, byStart, hash } = Baby.util;
+  const { pad: pad2, text, isBlank, isClock, isTime, decimal, toNumber, newId, byStart, hash } = Baby.util;
   const { msg } = Baby.i18n;
 
   const SEXES = [{ id: 'boy', name: '男宝' }, { id: 'girl', name: '女宝' }];
@@ -88,12 +88,23 @@
 
   // ---------- 出生 ----------
 
+  /**
+   * 体重（kg，也可以写斤）、身长头围（cm）。手填的和孕期体重一样只认普通的小数（util.decimal），
+   * 单位只认这一项的：体重写 cm 不算；存着的数字按范围检查、取两位小数
+   */
   function parseMetric(id, v) {
     if (isBlank(v)) return null;
-    let n = toNumber(String(v).replace(/(kg|公斤|千克|cm|厘米)$/i, ''));
-    if (id === 'weight' && /斤$/.test(String(v).trim())) n = toNumber(String(v).trim().replace(/斤$/, '')) / 2;
     const { range } = METRICS.find((x) => x.id === id);
-    return Number.isFinite(n) && n >= range[0] && n <= range[1] ? Math.round(n * 100) / 100 : null;
+    let n;
+    if (typeof v === 'number') n = v;
+    else {
+      const s = String(v).trim();
+      const units = id === 'weight' ? /\s*(kg|公斤|千克)$/i : /\s*(cm|厘米)$/i;
+      const jin = id === 'weight' && /斤$/.test(s);
+      n = decimal(jin ? s.replace(/\s*斤$/, '') : s.replace(units, ''));
+      if (jin && n != null) n /= 2;
+    }
+    return n != null && Number.isFinite(n) && n >= range[0] && n <= range[1] ? Math.round(n * 100) / 100 : null;
   }
 
   /** 出生表单：{ name, sex, birthDate, birthTime, weight, length, head } */
@@ -994,6 +1005,7 @@
     FEELS,
     STASH_PLACES,
     METRICS,
+    parseMetric,
     dayOf,
     dayStart,
     msAt,
