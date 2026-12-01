@@ -46,6 +46,20 @@ test('孕早、中、晚期只在 D.TRIMESTERS 一处定义：分段、名字、
   eq(D.TRIMESTER_NAMES, { 1: '孕早期', 2: '孕中期', 3: '孕晚期' });
 });
 
+test('记「删过」用的标签都在合并的表里：写错一个字，删除就同步不过去', () => {
+  const Mg = globalThis.Baby.merge;
+  const used = [];
+  for (const f of ['js/core/model.js', 'js/core/baby.js', 'js/core/journal.js']) {
+    const src = readFile(f);
+    for (const m of src.matchAll(/merge\.drop\([^,]+,\s*`([a-z]+):/gi)) used.push([f, m[1]]);
+    for (const m of src.matchAll(/Mg\.drop\([^,]+,\s*`([a-z]+):/g)) used.push([f, m[1]]);
+    for (const m of src.matchAll(/removeFrom\(b,\s*'[a-zA-Z]+',\s*'([a-z]+)'/g)) used.push([f, m[1]]);
+  }
+  ok(used.length >= 15, `找到的 drop 调用太少了：${used.length}`);
+  const bad = used.filter(([, tag]) => !Mg.TAGS.includes(tag));
+  eq(bad, [], '不在合并表里的标签');
+});
+
 test('isISODate 能识别闰年和非法日期', () => {
   eq(D.isISODate('2028-02-29'), true);
   eq(D.isISODate('2026-02-29'), false);

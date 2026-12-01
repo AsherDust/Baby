@@ -518,5 +518,8 @@
     field: [...FIELD_GROUPS, 'baby'],
   };
 
-  Baby.merge = { SCHEMA, STRATEGIES, shareable, withDevice, canon, sign, drop, clean, cleanEdits, track, merge };
+  // 记「删过」时 drop 的键是「标签:编号」，标签必须是上面表里的（单元测试会扫一遍所有调用）
+  const TAGS = [...LISTS, ...BABY_LISTS].map(([tag]) => tag);
+
+  Baby.merge = { SCHEMA, STRATEGIES, TAGS, shareable, withDevice, canon, sign, drop, clean, cleanEdits, track, merge };
 })();
