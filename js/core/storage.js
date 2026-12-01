@@ -1,6 +1,8 @@
 (function () {
   'use strict';
-  // 本机存储。记录是一个 JSON，放在 localStorage 的 honey-pot:v1 里；宝宝的日常记录多，搬进 IndexedDB 按月存：
+  // 本机存储，有两种样子：
+  // - 还没搬（刚开始用、没有宝宝的日常记录、或者浏览器没有 IndexedDB）：整份记录是一个 JSON，放在 localStorage 的 honey-pot:v1 里
+  // - 搬过以后：宝宝的日常记录多，按月放进 IndexedDB，localStorage 里是
   //   honey-pot:v2          其余的记录（baby 里没有 logs）
   //   honey-pot:v1          只留一个记号：老版本的蜜罐读不懂，当成没有记录，不会把日常记录当成空的存回去
   //   honey-pot:v2:months   IndexedDB 里已经确认写好的月份和指纹
