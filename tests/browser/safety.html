@@ -180,9 +180,10 @@ save(seed);
     let promptsSoFar = confirms;
     $('[data-action="open-settings"]').click();
     await wait(0);
-    ['reset-checkups', 'reset-bag', 'clear-all'].forEach((a) => settings().querySelector(`[data-action="${a}"]`).click());
-    log(localStorage.getItem(KEY) === unchanged && confirms - promptsSoFar === 3 && settings().open && w.Baby.app.state,
-      '恢复默认产检、恢复默认待产包、清空全部数据：点取消什么都不变');
+    settings().querySelector('[data-action="clear-all"]').click();
+    log(localStorage.getItem(KEY) === unchanged && confirms - promptsSoFar === 1 && settings().open && w.Baby.app.state,
+      '清空全部数据：点取消什么都不变');
+    log(!settings().querySelector('[data-action="reset-checkups"], [data-action="reset-bag"]') && !/恢复默认/.test(settings().textContent), '设置里不再有「恢复默认产检日程」「恢复默认待产包」');
     let filePicker = null;
     const realClick = w.HTMLInputElement.prototype.click;
     w.HTMLInputElement.prototype.click = function () { if (this.type === 'file') filePicker = this; else realClick.call(this); };

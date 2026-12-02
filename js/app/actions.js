@@ -1,6 +1,6 @@
 (function () {
   'use strict';
-  // 表单提交和按钮动作；设置里管数据的那些（备份、合并、恢复默认、清空）在 backup.js
+  // 表单提交和按钮动作；设置里管数据的那些（备份、清空）在 backup.js
   const { dates: D, content: C, model: M, journal: J, app } = globalThis.Baby;
   const { putBack } = globalThis.Baby.util;
   const {

@@ -196,6 +196,10 @@ svg { display: block; }
 .btn-lg { height: 50px; padding: 0 28px; font-size: 16px; }
 .btn-ghost { background: transparent; color: var(--ink-2); border: 1px solid var(--line-strong); box-shadow: none; font-weight: 500; }
 .btn-ghost:hover { background: var(--honey-glow); color: var(--honey-deep); border-color: var(--honey); }
+/* 暂时用不了的按钮：看着是灰的，点了还能弹一句为什么 */
+.btn-ghost[aria-disabled="true"],
+.btn-ghost[aria-disabled="true"]:hover { background: transparent; color: var(--ink-3); border-color: var(--line); cursor: default; }
+.btn-ghost[aria-disabled="true"]:active { transform: none; }
 .btn-quiet { background: transparent; color: var(--red); box-shadow: none; font-weight: 500; padding: 0 10px; }
 .btn-quiet:hover { background: var(--red-soft); }
 

@@ -98,13 +98,6 @@ iframe.onload = async () => {
     await nav('#/tools/bag');
 
     $('[data-action="open-settings"]').click();
-    d.getElementById('settings-dialog').querySelector('[data-action="reset-bag"]').click();
-    const afterReset = state().bag;
-    log(afterReset.filter((b) => !b.custom).every((b) => !b.done) && afterReset.find((b) => b.name === '吸奶器').done, '恢复默认：默认物品取消勾选，自己加的不动');
-    $('[data-action="undo"]').click();
-    log(state().bag.every((b) => b.done), '撤销恢复默认');
-
-    $('[data-action="open-settings"]').click();
     d.getElementById('settings-dialog').querySelector('[data-action="export-backup"]').click();
     const backup = backupOf(blobs[blobs.length - 1], w).state;
     log(Array.isArray(backup.bag) && backup.bag.length === 36, '备份里包含待产包');

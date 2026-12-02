@@ -417,17 +417,11 @@ test('通知记录会清理 60 天前的', () => {
   eq(Object.keys(s.notified).sort(), ['new', 'recent']);
 });
 
-test('删除与恢复默认产检', () => {
+test('删除产检', () => {
   const s = M.createState({ dueDate: DUE });
-  const custom = M.addCheckup(s, { title: '牙科检查', date: '2026-11-01' });
   eq(M.removeCheckup(s, 'nt').index, 2);
   eq(M.removeCheckup(s, 'nt'), null);
-  M.updateCheckup(s, 'ogtt', { done: true, date: '2026-10-13' });
-  M.resetCheckups(s);
-  const ogtt = s.checkups.find((c) => c.id === 'ogtt');
-  ok(s.checkups.some((c) => c.id === 'nt'), 'NT 应该恢复');
-  ok(s.checkups.some((c) => c.id === custom.id), '自己加的应保留');
-  eq([ogtt.done, ogtt.date], [false, null]);
+  ok(!s.checkups.some((c) => c.id === 'nt'));
 });
 
 // ---------- model：待产包 ----------
@@ -462,19 +456,6 @@ test('待产包：新物品名不能为空、不能重复', () => {
   eq(zh(M.bagItemError(s, '')), '先写上要带什么');
   eq(zh(M.bagItemError(s, '保温杯')), '「保温杯」已经在清单里了');
   eq(M.bagItemError(s, '吸奶器'), null);
-});
-
-test('待产包：恢复默认找回删掉的、清掉勾选，自己加的保持原样', () => {
-  const s = M.createState({ dueDate: DUE });
-  M.toggleBagItem(s, 'diapers');
-  M.removeBagItem(s, 'car-seat');
-  const mine = M.addBagItem(s, 'misc', '充电宝');
-  M.toggleBagItem(s, mine.id);
-  M.resetBag(s);
-  ok(s.bag.some((b) => b.id === 'car-seat'), '删掉的应该找回来');
-  eq(s.bag.find((b) => b.id === 'diapers').done, false);
-  eq(s.bag.find((b) => b.id === mine.id).done, true);
-  eq(s.bag.length, C.defaultBag().length + 1);
 });
 
 // ---------- model：用药与补剂 ----------

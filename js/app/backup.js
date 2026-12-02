@@ -1,7 +1,6 @@
 (function () {
   'use strict';
-  // 设置里管数据的按钮：导出、导入备份（zip，文件和云端的一样，只是不加密，见 core/sync.js），备份提醒，
-  // 恢复默认的产检和待产包，清空全部数据
+  // 设置里管数据的按钮：导出、导入备份（zip，文件和云端的一样，只是不加密，见 core/sync.js），备份提醒，清空全部数据
   const { model: M, storage: S, sync: Sy, app } = globalThis.Baby;
   const {
     settingsDialog, ui, render, closeDialog, formError, toast, oops, say, cheer, persist, saveFile,
@@ -46,11 +45,9 @@
     'import-backup'() {
       if (notNow()) return;
       const form = settingsDialog.open ? settingsDialog.querySelector('form') : document.querySelector('form[data-form="onboard"]');
-      // 开着云同步时导入，备份会直接盖到云端，删过的标记也跟着没了；导入是给不用云同步的时候用的
+      // 开着云同步时导入，备份会直接盖到云端，删过的标记也跟着没了；导入是给不用云同步的时候用的。按钮是灰的
       if (app.cloudOn()) {
-        const message = '开着云同步时不能导入备份，记录会从云端同步过来。要导入的话，先断开云同步';
-        if (form) formError(form, message);
-        else oops(message);
+        toast('开着云同步时不能导入，先断开云同步');
         return;
       }
       pickBackup((data) => {
@@ -74,26 +71,6 @@
       persist();
       render();
       toast('好，过一个星期再提醒你');
-    },
-
-    'reset-checkups'() {
-      if (!window.confirm('恢复默认产检日程会清掉你改过的日期和完成状态（自己添加的会保留），确定吗？')) return;
-      const before = app.state.checkups;
-      M.resetCheckups(app.state);
-      persist();
-      closeDialog(settingsDialog);
-      render();
-      toast('产检日程恢复成默认了', () => { app.state.checkups = before; });
-    },
-
-    'reset-bag'() {
-      if (!window.confirm('恢复默认待产包会清掉默认物品的勾选、找回删掉的（自己添加的不受影响），确定吗？')) return;
-      const before = app.state.bag;
-      M.resetBag(app.state);
-      persist();
-      closeDialog(settingsDialog);
-      render();
-      toast('待产包恢复成默认清单了', () => { app.state.bag = before; });
     },
 
     'clear-all'() {

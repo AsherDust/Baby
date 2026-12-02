@@ -180,12 +180,6 @@ iframe.onload = async () => {
     sd.querySelector('[data-action="close-dialog"]').click();
 
     await nav('#/checkups');
-    $('[data-action="open-settings"]').click();
-    sd.querySelector('[data-action="reset-checkups"]').click();
-    log(state().checkups.some((c) => c.title === '复查血常规') && !state().checkups.find((c) => c.id === 'ogtt').date, '恢复默认日程，保留自己加的');
-    $('[data-action="undo"]').click();
-    log(state().checkups.find((c) => c.id === 'ogtt').date === '2026-10-13', '撤销恢复默认');
-
     $('[data-action="edit-checkup"][data-id="w41"]').click();
     cd.querySelector('[data-action="delete-checkup"]').click();
     log(!state().checkups.some((c) => c.id === 'w41') && !cd.open, '删除一项产检');

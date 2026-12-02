@@ -844,8 +844,9 @@ const sinceCalls = () => {
     d.querySelector('#settings-dialog [data-action="import-backup"]').click();
     await wait(0);
     w.HTMLInputElement.prototype.click = realClick;
-    log(!pickers && localStorage.getItem(KEY) === kept && /开着云同步时不能导入备份/.test(text('#settings-dialog .form-error')) && [...d.querySelectorAll('#settings-dialog .settings-data .hint')].some((x) => /开着云同步时不能导入备份/.test(x.textContent)),
-      '开着云同步：点「导入备份」不弹选文件，说要先断开云同步；设置里也写着', text('#settings-dialog .form-error'));
+    log(d.querySelector('#settings-dialog [data-action="import-backup"]').getAttribute('aria-disabled') === 'true', '开着云同步：「导入备份」是灰的');
+    log(!pickers && localStorage.getItem(KEY) === kept && toastText() === '开着云同步时不能导入，先断开云同步' && !text('#settings-dialog .form-error'),
+      '硬点一下：不弹选文件，弹一句提示，表单上不出红字', toastText());
     await closeSettings();
 
     // ---- 只读到暂存的月份时拦住同步，等 IndexedDB 补齐后再拉、合并、推 ----

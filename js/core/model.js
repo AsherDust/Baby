@@ -656,11 +656,6 @@
     return rows;
   }
 
-  /** 模板里的产检恢复成默认（自己添加的保留） */
-  function resetCheckups(state) {
-    state.checkups = C.defaultCheckups().concat(state.checkups.filter((c) => c.custom));
-  }
-
   // ---- 待产包 ----
 
   function bagSummary(state) {
@@ -708,11 +703,6 @@
     const [item] = state.bag.splice(index, 1);
     Mg.drop(state.removed, `bag:${id}`, item);
     return { item, index };
-  }
-
-  /** 默认物品恢复成没勾选，删掉的找回来（自己添加的保留原样） */
-  function resetBag(state) {
-    state.bag = C.defaultBag().concat(state.bag.filter((b) => b.custom));
   }
 
   // ---- 用药与补剂 ----
@@ -1390,7 +1380,6 @@
     addCheckup,
     updateCheckup,
     removeCheckup,
-    resetCheckups,
     BAG_NAME_MAX,
     bagSummary,
     bagGroups,
@@ -1398,7 +1387,6 @@
     toggleBagItem,
     addBagItem,
     removeBagItem,
-    resetBag,
     MED_NAME_MAX,
     MED_STAGES,
     medError,

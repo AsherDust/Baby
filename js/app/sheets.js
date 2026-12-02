@@ -377,14 +377,12 @@
         ${app.viewCloudSettings()}
         <section class="settings-data">
           <h3>数据</h3>
-          <p class="hint">${app.cloudOn() ? '记录存在这台设备的浏览器里，云端也有一份。想自己再留一份，可以导出备份文件；开着云同步时不能导入备份。' : '记录只存在这台设备的这个浏览器里。换浏览器、清理浏览器数据之前，先导出一份备份。'}</p>
+          <p class="hint">${app.cloudOn() ? '记录存在这台设备的浏览器里，云端也有一份。想自己再留一份，可以导出备份文件。' : '记录只存在这台设备的这个浏览器里。换浏览器、清理浏览器数据之前，先导出一份备份。'}</p>
           <p class="hint backup-state">${app.state.prefs.lastBackup ? `上次备份：${D.formatDate(app.state.prefs.lastBackup)}。` : '还没备份过。'}</p>
           <p class="hint storage-state" hidden></p>
           <div class="btn-row">
             <button type="button" class="btn btn-ghost btn-sm" data-action="export-backup">${A.icon.download}导出备份</button>
-            <button type="button" class="btn btn-ghost btn-sm" data-action="import-backup">导入备份</button>
-            <button type="button" class="btn btn-ghost btn-sm" data-action="reset-checkups">恢复默认产检日程</button>
-            <button type="button" class="btn btn-ghost btn-sm" data-action="reset-bag">恢复默认待产包</button>
+            <button type="button" class="btn btn-ghost btn-sm" data-action="import-backup"${app.cloudOn() ? ' aria-disabled="true"' : ''}>导入备份</button>
             <button type="button" class="btn btn-quiet btn-sm" data-action="clear-all">清空全部数据</button>
           </div>
         </section>
