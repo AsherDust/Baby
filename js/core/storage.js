@@ -65,7 +65,7 @@
   };
   const isMap = (x) => Boolean(x) && typeof x === 'object' && !Array.isArray(x);
   const fp = (json) => `${json.length}:${hash(json)}`;
-  /** 按月分好的日常记录：{ '2026-10': '[…]' }（和云同步一样按 Baby.baby.byMonth 分） */
+  /** 按月分好的日常记录：{ '2026-10': '[…]' }（和云同步一样按 Baby.baby.byMonth 分，北京时间的月份） */
   function monthsOf(logs) {
     return Object.fromEntries(Object.entries(Baby.baby.byMonth(logs)).map(([m, list]) => [m, JSON.stringify(list)]));
   }
@@ -462,27 +462,8 @@
     };
   }
 
-  // ---------- 备份 ----------
-
-  function backupText(state, now) {
-    return JSON.stringify({ app: APP, exportedAt: now.toISOString(), ...state }, null, 2);
-  }
-
-  /** 打不开时抛出的 Error，message 是词典里的键（界面用 Baby.i18n.t 变成文字） */
-  function parseBackup(text) {
-    let raw;
-    try {
-      raw = JSON.parse(text);
-    } catch (e) {
-      throw new Error('backup.invalid');
-    }
-    const state = Baby.model.normalize(raw);
-    if (!state) throw new Error('backup.noDue');
-    return state;
-  }
-
   Baby.storage = {
-    APP, KEY, KEY2, KEYS, load, isPartial, complete, save, resume, migrate, clear, changedElsewhere, backupText, parseBackup,
+    APP, KEY, KEY2, KEYS, load, isPartial, complete, save, resume, migrate, clear, changedElsewhere,
     isBroken: () => broken,
     lostMonths: () => lost,
     inIndexedDB: () => moved,

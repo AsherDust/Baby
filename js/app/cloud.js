@@ -11,7 +11,10 @@
   const hex = (buf) => [...new Uint8Array(buf)].map((x) => x.toString(16).padStart(2, '0')).join('');
   /** n 个随机字节写成十六进制：设备编号、标签页编号、同步的批次号 */
   const randomHex = (n) => hex(crypto.getRandomValues(new Uint8Array(n)));
-  const KEY = `${S.KEY}:cloud`;
+  // 云端换成按月分文件的格式（core/sync.js）以后，设置换了个键存：旧版的页面找不到设置就不再同步，
+  // 不会把整份写在一起的旧 main.json 推上去盖掉新格式的
+  const KEY = `${S.APP}:cloud:v2`;
+  const OLD_KEY = `${S.KEY}:cloud`;
   const API = 'https://api.github.com';
   const FOLDER = 'honey-pot';
   // 新建 Token 的页面可以用网址先填好：名字、有效期 1 年、Contents 读写（write 包括 read），只剩选仓库
@@ -30,7 +33,28 @@
 
   // ---------- 本机记的设置 ----------
 
-  // { repo: 'owner/name', branch, folder, token, salt, iter, key, head 上次同步到的提交, files: { 文件名: { sha, hash } }, last }
+  // { repo: 'owner/name', branch, folder, token, salt, iter, key, gen 这份设置的编号,
+  //   head 上次同步到的提交, files: { 文件名: { sha, hash } }, last 上次同步成功的时间,
+  //   merged、pushed 上次从云端合进来了什么、传上去了什么（见 syncOnce） }
+  /**
+   * 旧版存的设置搬到新的键：仓库、Token、钥匙照旧，同步到哪了不要。这样更新后第一次同步把云端的全部下载下来、
+   * 合并，再按新格式把所有文件重传一遍。旧键删掉，这台设备上还开着的旧版页面看到设置没了就停下
+   */
+  function moveOldConfig() {
+    try {
+      const old = JSON.parse(localStorage.getItem(OLD_KEY));
+      if (old && old.repo && old.token && old.key && old.branch && !localStorage.getItem(KEY)) {
+        const { head, files, gen, ...rest } = old;
+        localStorage.setItem(KEY, JSON.stringify({ ...rest, gen: randomHex(6), head: null, files: {} }));
+      }
+      localStorage.removeItem(OLD_KEY);
+    } catch (e) {
+      // 存储用不了就当没设置过
+    }
+  }
+
+  moveOldConfig();
+
   function loadConfig() {
     try {
       const c = JSON.parse(localStorage.getItem(KEY));
@@ -117,7 +141,7 @@
       status.state = 'idle';
       render();
     } else {
-      Object.assign(config, { head: fresh.head, files: fresh.files, last: fresh.last });
+      Object.assign(config, { head: fresh.head, files: fresh.files, last: fresh.last, merged: fresh.merged, pushed: fresh.pushed });
       paint();
     }
   }
@@ -259,14 +283,19 @@
   }
   const aesKey = (c) => crypto.subtle.importKey('raw', fromB64(c.key), 'AES-GCM', false, ['encrypt', 'decrypt']);
 
+  // 信封的版本。2 是按月分文件的格式：附加认证数据里带上版本，旧版（只认 1、只拿文件名作附加认证数据）解不开，
+  // 停在拉取这一步，GitHub 又只接受快进，旧版就推不上去。1 只在更新后第一次同步时读旧的 main.json 用
+  const ENVELOPE = 2;
+  const aad = (name, v) => bytes(v === 1 ? name : `${S.APP}:v${v}:${name}`);
+
   /** 明文 → 加密信封（JSON 文字）；文件名作附加认证数据，换个文件名就解不开 */
   async function seal(c, name, plain) {
     const iv = crypto.getRandomValues(new Uint8Array(12));
     const body = canZip ? await pipe(bytes(plain), new CompressionStream('gzip')) : bytes(plain);
-    const data = await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: bytes(name) }, await aesKey(c), body);
+    const data = await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: aad(name, ENVELOPE) }, await aesKey(c), body);
     return JSON.stringify({
       app: S.APP,
-      v: 1,
+      v: ENVELOPE,
       kdf: { name: 'PBKDF2', hash: 'SHA-256', iter: c.iter, salt: c.salt },
       cipher: 'AES-GCM',
       iv: toB64(iv),
@@ -274,6 +303,8 @@
       data: toB64(new Uint8Array(data)),
     });
   }
+
+  const BROKEN = '云端的文件不是蜜罐存的，或者坏了';
 
   function envelopeOf(raw) {
     let env = null;
@@ -283,16 +314,31 @@
       // 下面统一报
     }
     // 只看格式不看名字：改名以前传上去、内容一直没变的文件里还是旧名字；有没有被改过由 AES-GCM 校验
-    if (!env || env.cipher !== 'AES-GCM' || !env.kdf || !env.iv || !env.data) throw new CloudError('云端的文件不是蜜罐存的，或者坏了', 'format');
+    if (!env || env.cipher !== 'AES-GCM' || !env.kdf || !env.iv || !env.data) throw new CloudError(BROKEN, 'format');
     return env;
   }
 
+  /** 解开以后是不是一份 JSON 对象：坏了的话 JSON.parse 会抛英文的错，这里先看一眼，换成中文 */
+  const readable = (plain) => {
+    try {
+      const raw = JSON.parse(plain);
+      return Boolean(raw) && typeof raw === 'object' && !Array.isArray(raw);
+    } catch (e) {
+      return false;
+    }
+  };
+  const NEWER = '云端的数据是新版本的蜜罐存的，先把这台的蜜罐更新到最新（设置 → 刷新页面）再同步';
+
+  /** 解开信封：{ text 明文, v 信封的版本 } */
   async function unseal(c, name, raw) {
     const env = envelopeOf(raw);
+    if (Number(env.v) > ENVELOPE) throw new CloudError(NEWER, 'newer');
+    // 旧格式只有 main.json 一个文件
+    if (env.v !== ENVELOPE && !(env.v === 1 && name === Sy.MAIN)) throw new CloudError(BROKEN, 'format');
     if (env.kdf.salt !== c.salt || env.kdf.iter !== c.iter) throw new CloudError('云端的数据换过密码，到「设置 → 云同步」重新填一次密码', 'key');
     let body;
     try {
-      body = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: fromB64(env.iv), additionalData: bytes(name) }, await aesKey(c), fromB64(env.data)));
+      body = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: fromB64(env.iv), additionalData: aad(name, env.v) }, await aesKey(c), fromB64(env.data)));
     } catch (e) {
       throw new CloudError('密码不对，解不开云端的数据', 'key');
     }
@@ -300,7 +346,7 @@
       if (!canZip) throw new CloudError('这个浏览器太旧了，打不开云端压缩过的数据', 'format');
       body = await pipe(body, new DecompressionStream('gzip'));
     }
-    return text(body);
+    return { text: text(body), v: env.v };
   }
 
   /** git 给文件内容算的编号，上传后不用再问 GitHub 就知道 */
@@ -346,32 +392,58 @@
     }
   }
 
-  /** 云端有新提交：只下载变了的文件，合进来 */
+  /** 一次最多同时发 n 个请求，文件多的时候（更新后第一次同步、从云端恢复）别一下子发几十个；有一个出错，剩下的就不再发 */
+  async function eachLimited(items, n, fn) {
+    let next = 0;
+    let failed = false;
+    const worker = async () => {
+      while (!failed && next < items.length) {
+        const item = items[next];
+        next += 1;
+        try {
+          await fn(item);
+        } catch (e) {
+          failed = true;
+          throw e;
+        }
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(n, items.length) }, worker));
+  }
+
+  /**
+   * 云端有新提交：只下载要下载的文件，合进来。不用下载的是云端没变（sha 和上次一样）、这台的这份也没改过的，
+   * 两边一模一样，用这台拆出来的那份顶上；这台改过、还没传上去的那几份要下载，不然合并时会把这台的改动当成云端的样子。
+   * 一个都没下载就不用合并。返回合并的结果（{ restored } 是从云端恢复），没合并、合完没变化是 null
+   */
   async function pull(c, head) {
     const listing = await listOf(c, head);
+    const local = app.state ? Sy.split(app.state) : {};
     const files = {};
     const texts = {};
-    // 这台还没有记录（从云端恢复）：没变的文件也要下载，不然只拿到一部分
-    const knownFiles = app.state ? c.files : {};
-    await Promise.all(listing.map(async (f) => {
-      const known = knownFiles[f.name];
-      if (known && known.sha === f.sha) {
+    let fetched = 0;
+    await eachLimited(listing, 6, async (f) => {
+      const known = c.files[f.name];
+      if (known && known.sha === f.sha && local[f.name] && known.hash === Sy.fingerprint(f.name, local[f.name])) {
         files[f.name] = known;
+        texts[f.name] = local[f.name];
         return;
       }
-      let plain;
+      let opened;
       try {
-        plain = await unseal(c, f.name, await blobText(c, f.sha));
+        opened = await unseal(c, f.name, await blobText(c, f.sha));
       } catch (e) {
         throw new CloudError(`${f.name}：${e.message}`, e.code);
       }
-      texts[f.name] = plain;
-      files[f.name] = { sha: f.sha, hash: Sy.fingerprint(f.name, plain) };
-    }));
+      if (!readable(opened.text)) throw new CloudError(`${f.name}：${BROKEN}`, 'format');
+      fetched += 1;
+      texts[f.name] = opened.text;
+      // 旧格式的文件不记指纹：这次一定按新格式重传
+      files[f.name] = { sha: f.sha, hash: opened.v === ENVELOPE ? Sy.fingerprint(f.name, opened.text) : null };
+    });
+    if (texts[Sy.MAIN] && Sy.formatOf(texts[Sy.MAIN]) > Sy.FORMAT) throw new CloudError(NEWER, 'newer');
     let result = null;
-    if (Object.keys(texts).length) {
-      // 只有某个月的记录变了：其它部分跟这台的一样（云端改过、删过都会动到 main.json）
-      if (!texts[Sy.MAIN] && app.state) texts[Sy.MAIN] = Sy.split(app.state)[Sy.MAIN];
+    if (fetched) {
       const remote = Sy.join(texts);
       if (remote) result = apply(remote, c);
     }
@@ -383,44 +455,98 @@
 
   const stamp = () => `蜜罐同步 · ${device.name}（${device.id}） · ${D.localISO(new Date())} ${hhmm(Date.now())}`;
 
-  /** 把这台变了的文件传上去；分支被别的手机抢先推了返回 false */
-  async function push(c, head) {
-    if (!app.state) return true;
+  /** 把这台变了的文件传上去：返回 { upload, remove } 传了、删了哪些文件；分支被别的手机抢先推了返回 null */
+  async function pushFiles(c, head) {
+    const none = { upload: [], remove: [] };
+    if (!app.state) return none;
     // 仓库被清空、重建过：上次记的文件都不算数了，全部重新传
     if (!head) c.files = {};
     const parts = Sy.split(app.state);
     const { upload, remove } = Sy.changes(parts, c.files);
-    if (!upload.length && !remove.length) return true;
+    if (!upload.length && !remove.length) return none;
     const sealed = await Promise.all(upload.map(async (name) => ({ name, text: await seal(c, name, parts[name]) })));
     let parent = head;
     if (!parent) {
       const first = sealed.find((s) => s.name === Sy.MAIN) || sealed[0];
       parent = await bootstrap(c, first.name, first.text, stamp());
-      if (!parent) return false;
+      if (!parent) return null;
       c.files[first.name] = { sha: await blobSha(first.text), hash: Sy.fingerprint(first.name, parts[first.name]) };
       c.head = parent;
       keep(c);
       sealed.splice(sealed.indexOf(first), 1);
-      if (!sealed.length && !remove.length) return true;
+      if (!sealed.length && !remove.length) return { upload, remove };
     }
     const made = await commit(c, parent, sealed, remove, stamp());
-    if (!made) return false;
+    if (!made) return null;
     for (const s of sealed) c.files[s.name] = { sha: await blobSha(s.text), hash: Sy.fingerprint(s.name, parts[s.name]) };
     for (const n of remove) delete c.files[n];
     c.head = made;
     keep(c);
-    return true;
+    return { upload, remove };
   }
 
+  // ---------- 这次同步变了什么 ----------
+
+  // 设置里分开记着两样，设置面板上写一行，点「详情」打开 sheets.js 的面板：
+  //   merged 上次从云端合进来了什么：{ at, restored, stats: [{ tag, unit, added, updated, dropped, kept }], kept, notes }
+  //          （stats 和 notes 是 core/merge.js 给的），只在真合进来东西时换
+  //   pushed 上次传上去了什么：{ at, upload: [文件名], remove: [文件名] }，只在真传了时换
+  const newMerge = () => ({ at: 0, restored: false, stats: [], kept: 0, notes: [] });
+  const pulledAny = (m) => Boolean(m && (m.restored || m.stats.some((s) => s.added || s.updated || s.dropped)));
+
+  /** 合并一次就把变动加进这次同步的 merge（推输了重新拉、再合一次时累加） */
+  function addMerge(merge, r) {
+    if (r.restored) {
+      merge.restored = true;
+      return;
+    }
+    for (const s of r.stats) {
+      const same = merge.stats.find((x) => x.tag === s.tag && x.unit === s.unit);
+      if (same) ['added', 'updated', 'dropped', 'kept'].forEach((k) => { same[k] += s[k]; });
+      else merge.stats.push({ ...s });
+    }
+    merge.kept += r.kept || 0;
+    for (const n of r.notes) if (!merge.notes.some((x) => JSON.stringify(x) === JSON.stringify(n))) merge.notes.push(n);
+  }
+
+  /** 提示条上的一句：每样东西分开说，超过两样只说前两样「等 N 样」 */
+  function mergedText(merge) {
+    const rows = app.syncRows(merge);
+    const head = rows.slice(0, 2).map(([what, n]) => `${what}${n.replace(/，/g, '、')}`).join('，');
+    return `云端有新的记录：${head}${rows.length > 2 ? ` 等 ${rows.length} 样` : ''}`;
+  }
+
+  /** 合并完马上说一声（不等传上去）：变了什么、要说一声的；点「详情」看每一样 */
+  function announce(merge) {
+    const notes = merge.notes.map((n) => t(n)).join('；');
+    if (merge.restored) toast('云端的记录拿下来了');
+    else if (pulledAny(merge)) toast(`${mergedText(merge)}${notes ? `。${notes}` : ''}`, null, { label: '详情', action: 'cloud-report' });
+    else if (notes) toast(notes);
+  }
+
+  /**
+   * 问 GitHub 分支现在在哪个提交 → 跟上次的不一样就拉、合并、马上提示 → 推这台的改动。
+   * 推的时候被别的手机抢先了，回到第一步再来，最多四次。返回这次的 { merge, push }
+   */
   async function syncOnce(c) {
-    let result = null;
+    const merge = newMerge();
     for (let attempt = 0; attempt < 4; attempt += 1) {
       const head = await headOf(c);
-      if (head && head !== c.head) result = (await pull(c, head)) || result;
-      if (await push(c, head)) {
+      if (head && head !== c.head) {
+        const r = await pull(c, head);
+        if (r) {
+          addMerge(merge, r);
+          c.merged = { ...JSON.parse(JSON.stringify(merge)), at: Date.now() };
+          keep(c);
+          announce(merge);
+        }
+      }
+      const push = await pushFiles(c, head);
+      if (push) {
         c.last = Date.now();
+        if (push.upload.length || push.remove.length) c.pushed = { at: c.last, ...push };
         keep(c);
-        return result;
+        return { merge, push };
       }
     }
     throw new CloudError('两台手机同时在传，过一会儿再试', 'busy');
@@ -475,7 +601,7 @@
   function refresh(c) {
     const now = stored();
     if (!now || now.gen !== c.gen) throw new CloudError('云同步的设置在别的标签页里改过了', 'cancelled');
-    Object.assign(c, { head: now.head, files: now.files || {}, last: now.last });
+    Object.assign(c, { head: now.head, files: now.files || {}, last: now.last, merged: now.merged, pushed: now.pushed });
   }
 
   /** 立刻同步；正在同步时等这次结束再来一次。同一台设备的几个标签页轮流来。返回 { ok, result, error, waiting } */
@@ -500,6 +626,7 @@
     const ctl = new AbortController();
     current = ctl;
     setStatus('syncing');
+    // 合并完的提示在 syncOnce 里马上就出，不等传上去
     busy = new Promise((resolve) => {
       refresh(c);
       resolve(syncOnce(c));
@@ -508,18 +635,11 @@
       paused = false;
       pausedUntil = 0;
       setStatus('idle');
-      const notes = result && result.notes && result.notes.length ? result.notes.map((n) => t(n)).join('；') : '';
-      if (result && result.restored) toast('云端的记录拿下来了');
-      else if (result && (result.added || result.updated || result.dropped)) {
-        const what = [result.added ? `加了 ${result.added} 条` : '', result.updated ? `改了 ${result.updated} 条` : '', result.dropped ? `删了 ${result.dropped} 条` : ''];
-        toast(`云端有新的记录，合进来了：${what.filter(Boolean).join('、')}${notes ? `。${notes}` : ''}`);
-      } else if (notes) {
-        toast(notes);
-      }
       return { ok: true, result };
     }, (error) => {
       if (error.code === 'cancelled' || config !== c) return { ok: false, error: null };
-      if (error.code === 401 || error.code === 403 || error.code === 'missing') paused = true;
+      // 'newer'：云端是新版本存的，这台更新之前一直这样；'format'：云端的文件坏了，或者这个浏览器打不开。别每几分钟试一次
+      if ([401, 403, 'missing', 'newer', 'format'].includes(error.code)) paused = true;
       if (error.code === 'rate') pausedUntil = Date.now() + 10 * 60 * 1000;
       setStatus(error.code === 'offline' ? 'offline' : 'error', error.message);
       if (reason !== 'manual' && !QUIET.includes(error.code) && !shown.has(error.message)) {
@@ -597,12 +717,15 @@
     const main = head ? (await listOf(c, head)).find((x) => x.name === Sy.MAIN) : null;
     const raw = main ? await blobText(c, main.sha) : null;
     const env = raw ? envelopeOf(raw) : null;
+    if (env && Number(env.v) > ENVELOPE) throw new CloudError(NEWER, 'newer');
     // 云端文件里的参数先看看合不合理：迭代次数太大会把手机卡住
     if (env && !(Number.isInteger(env.kdf.iter) && env.kdf.iter >= Math.min(100000, settings.iter) && env.kdf.iter <= 10000000
-      && fromB64(env.kdf.salt).length === 16)) throw new CloudError('云端的文件不是蜜罐存的，或者坏了', 'format');
+      && fromB64(env.kdf.salt).length === 16)) throw new CloudError(BROKEN, 'format');
     if (!f.password && f.same && (!env || (env.kdf.salt === config.salt && env.kdf.iter === config.iter))) {
       const sameBranch = config.branch === c.branch;
-      return { ...c, salt: config.salt, iter: config.iter, key: config.key, head: sameBranch ? config.head : null, files: sameBranch ? config.files : {} };
+      return {
+        ...c, salt: config.salt, iter: config.iter, key: config.key, head: sameBranch ? config.head : null, files: sameBranch ? config.files : {}, merged: config.merged, pushed: config.pushed,
+      };
     }
     if (!f.password) throw new CloudError('云端的数据换过密码，填一下现在的密码', 'key');
     c.salt = env ? env.kdf.salt : toB64(crypto.getRandomValues(new Uint8Array(16)));
@@ -673,6 +796,22 @@
     return `<button type="button" class="icon-btn cloud-badge cloud-${status.state}" data-action="open-settings" aria-label="${esc(label)}" title="${esc(label)}">${A.icon.cloud}</button>`;
   }
 
+  /** 设置里写一行：上次从云端合进来了什么、上次传上去了什么（分开记的，各写各的时间）；点「详情」看全部 */
+  function reportLine() {
+    const m = config && config.merged;
+    const p = config && config.pushed;
+    const parts = [];
+    if (m && m.restored) parts.push(`上次从云端整份拿下来（${dayTime(m.at, ui.today)}）`);
+    else if (m) {
+      const rows = app.syncRows(m);
+      parts.push(`上次合进来（${dayTime(m.at, ui.today)}）：${rows.slice(0, 2).map(([w, n]) => `${w}${n.replace(/，/g, '、')}`).join('，')}${rows.length > 2 ? ` 等 ${rows.length} 样` : ''}`);
+    }
+    const files = p ? app.pushedText(p) : [];
+    if (files.length) parts.push(`上次传上去（${dayTime(p.at, ui.today)}）：${files.slice(0, 2).join('、')}${files.length > 2 ? ` 等 ${files.length} 样` : ''}`);
+    if (!parts.length) return '';
+    return `<p class="hint cloud-report">${esc(parts.join('。'))}。<button type="button" class="link" data-action="cloud-report">详情</button></p>`;
+  }
+
   /** 设置里的「云同步」一块 */
   function viewCloudSettings() {
     if (!config) {
@@ -691,6 +830,7 @@
         <p class="hint">加密后存在 GitHub 仓库 <b>${esc(config.repo)}</b>${config.folder ? ` 的「${esc(config.folder)}」文件夹` : ''}里，GitHub 上看到的只是乱码。打开时自动拉最新的，改了自动传上去。</p>
         <p class="hint">这台设备：${esc(device.name)}（编号 ${device.id}）</p>
         <p class="hint cloud-state${status.state === 'error' ? ' cloud-state-error' : ''}" aria-live="polite">${esc(statusText())}</p>
+        ${reportLine()}
         <div class="btn-row">
           <button type="button" class="btn btn-ghost btn-sm" data-action="cloud-sync">立即同步</button>
           <button type="button" class="btn btn-ghost btn-sm" data-action="cloud-setup">修改设置</button>
@@ -783,7 +923,7 @@
       closeDialog(sheetDialog);
       render();
       const r = await syncNow('manual');
-      if (r.ok && !(r.result && (r.result.restored || r.result.added || r.result.updated || r.result.dropped))) {
+      if (r.ok && !pulledAny(r.result && r.result.merge)) {
         toast(app.state ? '云同步连好了，记录已经传上去' : '云同步连好了，云端还没有记录，先填好预产期');
       } else if (!r.ok && r.error) {
         oops(`云同步：${r.error.message}`);
@@ -801,9 +941,15 @@
       el.disabled = true;
       const r = await syncNow('manual');
       el.disabled = false;
-      if (r.ok && !(r.result && (r.result.restored || r.result.added || r.result.updated || r.result.dropped))) toast('同步好了');
+      if (r.ok && !pulledAny(r.result && r.result.merge)) toast('同步好了');
       else if (r.waiting) toast('另一个标签页正在同步，等一下就好');
       else if (!r.ok && r.error) oops(`云同步：${r.error.message}`);
+    },
+
+    'cloud-report'() {
+      if (!config) return;
+      if (settingsDialog.open) closeDialog(settingsDialog);
+      app.openSyncSheet({ merged: config.merged, pushed: config.pushed });
     },
 
     'cloud-off'() {
@@ -826,6 +972,6 @@
     cloudChanged: changed,
     cloudOff: disconnect,
     cloudReload: reloadConfig,
-    cloud: { settings, status, syncNow, config: () => config, device },
+    cloud: { KEY, settings, status, syncNow, config: () => config, device },
   });
 })();

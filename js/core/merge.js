@@ -201,25 +201,31 @@
   const SLIM = { checkup: (x) => Baby.content.slimCheckup(x), bag: (x) => Baby.content.slimBagItem(x) };
   const signedAs = (t, tag, x) => t.sig === sign(x) || (tag in SLIM && t.sig === sign(SLIM[tag](x)));
 
-  /** 读存储和备份时清理删过的标记：格式不对的、半年以前的不要 */
-  function clean(raw, today = D.today()) {
+  // 删过的标记、改过的时间都按月（北京时间）放在云端的 changes-YYYY-MM.json 里，过期也按整月：
+  // 半年前那天所在的月份以前的整月不要，一个月的文件要么整份留着、要么整份删掉
+  /** 删过的标记算在哪个月 */
+  const removedMonth = (t) => (Number.isFinite(t.at) ? D.monthOf(t.at) : t.on.slice(0, 7));
+  const keptSince = (now) => D.monthOf(now - KEEP_DAYS * DAY);
+
+  /** 读存储和备份时清理删过的标记：格式不对的、过期月份的不要 */
+  function clean(raw, now = Date.now()) {
     const out = {};
     if (!raw || typeof raw !== 'object') return out;
-    const since = D.addDays(today, -KEEP_DAYS);
+    const since = keptSince(now);
     for (const [k, v] of Object.entries(raw)) {
-      if (k.length <= 80 && v && D.isISODate(v.on) && v.on >= since && /^[0-9a-f]{8}$/.test(v.sig)) {
+      if (k.length <= 80 && v && D.isISODate(v.on) && /^[0-9a-f]{8}$/.test(v.sig) && removedMonth(v) >= since) {
         out[k] = { on: v.on, sig: v.sig, ...(Number.isFinite(v.at) ? { at: v.at } : {}) };
       }
     }
     return out;
   }
 
-  /** 改过的时间也一样清理 */
+  /** 改过的时间也一样清理；时钟快了一天以上的不信 */
   function cleanEdits(raw, now = Date.now()) {
     const out = {};
     if (!raw || typeof raw !== 'object') return out;
-    const since = now - KEEP_DAYS * DAY;
-    for (const [k, v] of Object.entries(raw)) if (k.length <= 80 && Number.isFinite(v) && v >= since && v <= now + DAY) out[k] = v;
+    const since = keptSince(now);
+    for (const [k, v] of Object.entries(raw)) if (k.length <= 80 && Number.isFinite(v) && D.monthOf(v) >= since && v <= now + DAY) out[k] = v;
     cap(out, KEEP_EDITS, (v) => v);
     return out;
   }
@@ -517,5 +523,5 @@
   // 记「删过」时 drop 的键是「标签:编号」，标签必须是上面表里的（单元测试会扫一遍所有调用）
   const TAGS = [...LISTS, ...BABY_LISTS].map(([tag]) => tag);
 
-  Baby.merge = { SCHEMA, STRATEGIES, TAGS, shareable, withDevice, canon, sign, drop, clean, cleanEdits, track, merge };
+  Baby.merge = { SCHEMA, STRATEGIES, TAGS, shareable, withDevice, canon, sign, drop, removedMonth, clean, cleanEdits, track, merge };
 })();

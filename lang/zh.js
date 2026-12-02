@@ -75,6 +75,8 @@
     // 备份文件
     'backup.invalid': '这个文件打不开，不是有效的备份',
     'backup.noDue': '备份里没找到预产期，可能不是蜜罐导出的',
+    'backup.oldJson': '这是旧版蜜罐导出的备份（.json），新版只能导入 .zip 的备份',
+    'backup.newer': '这个备份是更新版本的蜜罐导出的，先把这台的蜜罐更新到最新再导入',
 
     // 合并：每样东西叫什么（键是 core/merge.js 里的编号）
     'merge.what.weight': '体重',

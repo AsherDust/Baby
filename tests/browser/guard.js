@@ -23,6 +23,24 @@ if (!/^(127\.0\.0\.1|localhost)$/.test(location.hostname)) {
   seen.observe(out, { childList: true, characterData: true, subtree: true });
 })();
 
+/** 同步读出 Blob 里的字节（导出的 zip 备份）：同步的请求不能要 arraybuffer，按 x-user-defined 读成字再换回字节 */
+function bytesOf(blob) {
+  const url = URL.createObjectURL(blob);
+  const xhr = new XMLHttpRequest();
+  xhr.open('GET', url, false);
+  xhr.overrideMimeType('text/plain; charset=x-user-defined');
+  xhr.send();
+  URL.revokeObjectURL(url);
+  return Uint8Array.from(xhr.responseText, (c) => c.charCodeAt(0) & 0xff);
+}
+
+/** 导出的 zip 备份：files 是里面每个文件解析好的 JSON，state 是用 win 页面里的蜜罐导入后的记录 */
+function backupOf(blob, win = window) {
+  const bytes = bytesOf(blob);
+  const files = Object.fromEntries(Object.entries(win.fflate.unzipSync(bytes)).map(([n, b]) => [n, JSON.parse(new TextDecoder().decode(b))]));
+  return { files, state: win.Baby.sync.readBackup(bytes) };
+}
+
 /** 同步读出 Blob 里的字（下载、分享出去的文件），免得等的时候虚拟时间跳走 */
 function textOf(blob) {
   const url = URL.createObjectURL(blob);

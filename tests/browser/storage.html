@@ -38,7 +38,21 @@ const close = (f) => new Promise((r) => { f.onload = r; f.src = 'about:blank'; }
 const mainOf = () => JSON.parse(localStorage.getItem(KEY2) || localStorage.getItem(KEY));
 const keys = (k) => Object.keys(JSON.parse(localStorage.getItem(k) || '{}')).sort();
 const logs = (w) => w.Baby.app.state.baby.logs.length;
-const monthOf = (ms) => new Date(ms).toISOString().slice(0, 7);
+const { monthOf } = Baby.dates;
+const idbGet = async (m) => {
+  let got;
+  const q = indexedDB.open('honey-pot', 1);
+  q.onsuccess = () => {
+    const r = q.result.transaction('months').objectStore('months').get(m);
+    r.onsuccess = () => {
+      got = r.result || '';
+      q.result.close();
+    };
+  };
+  q.onerror = () => { got = ''; };
+  await pump(() => got !== undefined);
+  return got;
+};
 const toastOf = (w) => w.document.getElementById('toast').textContent.replace(/\s+/g, ' ').trim();
 // 在测试页这边直接动 IndexedDB：删掉一个月；用更高的版本打开一次，App 用版本 1 就打不开了
 const deleteMonth = async (m) => {
@@ -214,6 +228,43 @@ function seed() {
     let left = await idbKeys();
     for (let i = 0; i < 50 && left.length; i += 1) left = await idbKeys();
     log(!left.length, 'IndexedDB 里的也清掉', left.join());
+
+    // ---- 以前按 UTC 分好的月份：照样读出来，一条不少、不重复；下次保存时按北京时间重新分 ----
+    await close(tabA);
+    const utc = seed();
+    // 北京时间 10 月 1 日 01:00，UTC 还是 9 月 30 日：以前存在九月，现在算十月
+    utc.baby.logs.push({ id: 'di-edge', type: 'diaper', start: Date.UTC(2026, 8, 30, 17), note: '', pee: true, poo: false, color: '' });
+    utc.baby.logs.sort((x, y) => x.start - y.start);
+    const utcMonths = {};
+    for (const l of utc.baby.logs) (utcMonths[new Date(l.start).toISOString().slice(0, 7)] ||= []).push(l);
+    const { logs: utcLogs, ...utcRest } = utc.baby;
+    localStorage.setItem(KEY2, JSON.stringify({ ...utc, baby: utcRest }));
+    localStorage.setItem(KEY, JSON.stringify({ app: 'honey-pot', movedTo: KEY2 }));
+    localStorage.setItem(MONTHS, '{}');
+    for (const [m, list] of Object.entries(utcMonths)) await putMonth(m, list);
+    log((await idbGet('2026-09')).includes('di-edge'), '先按以前的分法（UTC）存好：月底那条在九月');
+    a = await open(tabA);
+    const ids = () => a.Baby.app.state.baby.logs.map((l) => l.id);
+    log(logs(a) === utcLogs.length && new Set(ids()).size === ids().length && ids().includes('di-edge'), '按 UTC 分的月份照样读出来，一条不少、不重复', `${logs(a)} / ${utcLogs.length}`);
+    // 记一笔时 IndexedDB 写不进去（像保存到一半关掉了）：按北京时间重分的月份留在暂存里，IndexedDB 里还是按 UTC 分的
+    a.IDBObjectStore.prototype.put = function () { throw new a.DOMException('写不进去', 'QuotaExceededError'); };
+    a.document.getElementById('diaper-pee').click();
+    await pump(() => a.Baby.storage.writing() === 0);
+    log(keys(PENDING).includes('2026-09') && keys(PENDING).includes('2026-10') && (await idbGet('2026-09')).includes('di-edge'),
+      '记了一笔、IndexedDB 写不进去：重分的九月、十月留在暂存里，IndexedDB 里还是旧的分法', keys(PENDING).join());
+    await close(tabA);
+    a = await open(tabA);
+    log(logs(a) === utcLogs.length + 1 && new Set(ids()).size === ids().length && ids().includes('di-edge'),
+      '关掉再打开：暂存按北京时间分的盖在 UTC 分的上面，一条不少、不重复', `${logs(a)} / ${utcLogs.length + 1}`);
+    await pump(() => a.Baby.storage.writing() === 0 && !localStorage.getItem(PENDING));
+    log(!localStorage.getItem(PENDING) && !(await idbGet('2026-09')).includes('di-edge') && (await idbGet('2026-10')).includes('di-edge'),
+      '打开后把暂存写进 IndexedDB：月底那条挪到北京时间的十月');
+    await close(tabA);
+    a = await open(tabA);
+    log(logs(a) === utcLogs.length + 1 && new Set(ids()).size === ids().length, '再打开：一条不少、不重复', `${logs(a)} / ${utcLogs.length + 1}`);
+    a.document.querySelector('[data-action="open-settings"]').click();
+    a.document.querySelector('#settings-dialog [data-action="clear-all"]').click();
+    await pump(() => a.Baby.storage.writing() === 0);
 
     // ---- 其余的记录（v2）坏了：重新建了记录存下，IndexedDB 里原来的月份改名留着，不删 ----
     await close(tabA);

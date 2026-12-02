@@ -230,7 +230,7 @@
   // 要去 IndexedDB 取的月份取齐了再换上，连着改了几次的以最后一次为准
   let reloads = 0;
   window.addEventListener('storage', (e) => {
-    if (e.key === `${S.KEY}:cloud` || e.key === null) app.cloudReload();
+    if (e.key === app.cloud.KEY || e.key === null) app.cloudReload();
     if (e.key !== null && (!S.KEYS.includes(e.key) || !S.changedElsewhere())) return;
     const ticket = ++reloads;
     const apply = (state) => {

@@ -17,8 +17,8 @@
 //   hour   假装现在几点，例如 21 看晚上首页的故事卡片
 //   story / reading  今晚读哪篇（例如 prose-07）、假装朗读暂停在第几段（从 0 数）
 //   profile 改几项资料（JSON），例如 {"preWeight":48} 看体重长得偏快的样子
-//   then   打开弹窗以后再滚到哪里，例如 .settings-family
-//   merge  假装收到家人发来的文件，打开「合并家人的记录」：1 只打开，apply 再点「合并」
+//   then   打开弹窗以后再滚到哪里，例如 .settings-cloud
+//   report 假装云同步刚合进来爸爸那台记的：1 打开「同步的变动」面板，toast 只看提示条
 //   cloud  云同步：setup 打开设置面板（help=1 展开怎么创建 Token）；ok / error / offline 是设置好了以后同步成功、出错、没联网
 const p = new URLSearchParams(location.search);
 const scenario = p.get('s') || 'empty';
@@ -29,8 +29,10 @@ if (seeded && p.get('profile')) Object.assign(seeded.profile, JSON.parse(p.get('
 if (seeded) localStorage.setItem('honey-pot:v1', JSON.stringify(seeded));
 const cloudMode = p.get('cloud');
 if (['ok', 'error', 'offline'].includes(cloudMode)) {
-  localStorage.setItem('honey-pot:v1:cloud', JSON.stringify({
+  localStorage.setItem('honey-pot:cloud:v2', JSON.stringify({
     repo: 'AsherDust/BabySync', branch: 'main', folder: 'honey-pot', token: 'x', key: btoa('k'.repeat(32)), salt: 'AAAA', iter: 1000, files: {}, head: 'h1', last: Date.now() - 3600e3,
+    merged: { at: Date.now() - 3 * 3600e3, restored: false, stats: [{ tag: 'log', unit: 'entry', added: 3, updated: 1, dropped: 0, kept: 0 }, { tag: 'journal', unit: 'entry', added: 1, updated: 0, dropped: 0, kept: 0 }], kept: 0, notes: [] },
+    pushed: { at: Date.now() - 3600e3, upload: ['records-2026-10.json', 'changes-2026-10.json'], remove: [] },
   }));
 }
 const w = p.get('w');
@@ -74,7 +76,7 @@ document.querySelector('iframe').addEventListener('load', (e) => {
     d.activeElement.blur();
   }
   if (p.get('then')) d.querySelector(p.get('then')).scrollIntoView({ block: 'center' });
-  if (p.get('merge')) {
+  if (p.get('report')) {
     // 爸爸那台：昨晚多记了两顿奶、两次尿布，删了一条重复的，改了一条备注，还量了体重、记了第一次笑
     const B = fw.Baby.baby;
     const dad = JSON.parse(JSON.stringify(fw.Baby.app.state));
@@ -89,10 +91,15 @@ document.querySelector('iframe').addEventListener('load', (e) => {
     B.setGrowth(b, { date: today, weight: '5.4', length: '', head: '' });
     b.milestones.smile = '2026-09-28';
     fw.Baby.merge.track(dad);
-    fw.Baby.app.previewMerge(fw.Baby.storage.backupText(dad, new Date(`${today}T13:30:00Z`)));
-    // 真机上是点完按钮、选完文件才打开，不会有键盘焦点的框
+    const r = fw.Baby.merge.merge(fw.Baby.app.state, dad, { converge: true });
+    const merged = { at: Date.now(), restored: false, stats: r.stats, kept: r.kept, notes: r.notes };
+    const rows = fw.Baby.app.syncRows(merged);
+    if (p.get('report') === 'toast') {
+      fw.Baby.app.toast(`云端有新的记录：${rows.slice(0, 2).map(([w, n]) => `${w}${n.replace(/，/g, '、')}`).join('，')}${rows.length > 2 ? ` 等 ${rows.length} 样` : ''}`, null, { label: '详情', action: 'cloud-report' });
+    } else {
+      fw.Baby.app.openSyncSheet({ merged, pushed: { at: Date.now() - 3600e3, upload: ['records-2026-10.json', 'changes-2026-10.json'], remove: [] } });
+    }
     d.activeElement.blur();
-    if (p.get('merge') === 'apply') d.querySelector('[data-action="merge-apply"]').click();
   }
   if (p.get('paste')) {
     const t = d.getElementById('us-paste');

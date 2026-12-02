@@ -31,7 +31,6 @@ dialog::backdrop { background: var(--backdrop); backdrop-filter: blur(2px); }
 .settings-data { margin-top: 8px; padding-top: 18px; border-top: 1px dashed var(--line-strong); }
 .settings-data h3 { margin: 0 0 4px; font-size: 14px; }
 .btn-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
-.family-state { color: var(--ink-2); }
 .cloud-state { color: var(--ink-2); }
 .cloud-state-error { color: var(--red); }
 
@@ -41,7 +40,8 @@ dialog::backdrop { background: var(--backdrop); backdrop-filter: blur(2px); }
 .cloud-help ol { margin: 8px 0 0; padding-left: 20px; line-height: 1.7; }
 .cloud-help a { color: var(--honey-deep); }
 
-/* 合并家人的记录：合之前看一眼 */
+/* 云同步的变动：从云端合进来的、传上去的 */
+.merge-head { margin: 4px 0 -4px; font-size: 14px; color: var(--ink-2); }
 .merge-list { margin: 0; padding: 0; list-style: none; }
 .merge-list li { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 9px 2px; border-top: 1px dashed var(--line); font-size: 14.5px; }
 .merge-list li:first-child { border-top: 0; }

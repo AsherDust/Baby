@@ -991,15 +991,62 @@ test('内置的产检、待产包：说明文字按编号从内容里拿，只�
   eq([retired.checkups.map((c) => c.id), retired.bag.map((b) => b.id)], [['retired'], ['old-item']], '内容里没有的编号：带文字的照用，只有编号的读不出来就不要');
 });
 
-test('备份：导出再导入一致，坏文件给出中文错误', () => {
+// 备份是 zip：里面的文字自己换成字节（单元测试跑在 JavaScriptCore 里，没有 TextEncoder）
+const { fflate } = globalThis;
+const u8 = (text) => Uint8Array.from(unescape(encodeURIComponent(text)), (c) => c.charCodeAt(0));
+const zipOf = (files) => fflate.zipSync(Object.fromEntries(Object.entries(files).map(([n, t]) => [n, u8(t)])));
+const backupError = (bytes) => {
+  try {
+    globalThis.Baby.sync.readBackup(bytes);
+  } catch (e) {
+    return zh(e.message);
+  }
+  return '';
+};
+
+test('备份：打成 zip，里面是 main.json、每个月的 records 和 device.json；导入后一样，emoji 也不坏', () => {
+  const Sy = globalThis.Baby.sync;
   const s = M.createState({ dueDate: DUE, preWeight: 52 });
   M.upsertWeight(s, '2026-10-12', 56.2);
-  eq(S.parseBackup(S.backupText(s, new Date('2026-10-12T10:00:00Z'))), s);
-  let message = '';
-  try { S.parseBackup('{not json'); } catch (e) { message = e.message; }
-  eq(zh(message), '这个文件打不开，不是有效的备份');
-  try { S.parseBackup('{"profile":{}}'); } catch (e) { message = e.message; }
-  eq(zh(message), '备份里没找到预产期，可能不是蜜罐导出的');
+  M.upsertWeight(s, '2026-09-30', 55.8);
+  globalThis.Baby.journal.add(s, { mood: 'happy', text: '今天很好😀👶🏻', date: '2026-10-11' }, '2026-10-12', Date.UTC(2026, 9, 11, 4));
+  s.prefs.lastBackup = '2026-10-01';
+  s.prefs.installHintHidden = true;
+  s.notified.x = '2026-10-10';
+  s.edits['weight:2026-10-12'] = Date.now();
+  s.removed['weight:2026-10-01'] = { on: D.today(), at: Date.now(), sig: '0a1b2c3d' };
+  const saved = M.normalize(JSON.parse(JSON.stringify(s)));
+  const zip = Sy.packBackup(saved, new Date('2026-10-12T10:00:00Z'));
+  eq([zip[0], zip[1]], [0x50, 0x4b], '是 zip');
+  const inside = fflate.unzipSync(zip);
+  eq(Object.keys(inside).sort(), ['device.json', 'main.json', 'records-2026-09.json', 'records-2026-10.json'], '不带改过的时间、删过的标记');
+  const back = Sy.readBackup(zip);
+  eq(back, { ...saved, edits: {}, removed: {} }, '导入后一样，改过的时间、删过的标记从空的开始');
+  eq([back.journal[0].text, back.prefs.installHintHidden, back.notified.x], ['今天很好😀👶🏻', true, '2026-10-10'], 'emoji 没坏，这台设备自己的设置也带着');
+});
+
+test('备份：只认新的 zip；旧的 .json、坏文件、以后的版本给出中文提示；多套一层文件夹、macOS 的 __MACOSX 不碍事', () => {
+  const Sy = globalThis.Baby.sync;
+  const s = M.createState({ dueDate: DUE });
+  M.upsertWeight(s, '2026-10-12', 56.2);
+  const files = Sy.backupFiles(s, new Date('2026-10-12T10:00:00Z'));
+  eq(backupError(u8(JSON.stringify({ app: 'honey-pot', ...s }, null, 2))), '这是旧版蜜罐导出的备份（.json），新版只能导入 .zip 的备份');
+  eq(backupError(u8(' \n{"profile":{}}')), backupError(u8('{}')), '前面有空行的旧备份也认得出');
+  eq(backupError(u8('不是备份')), '这个文件打不开，不是有效的备份');
+  eq(backupError(zipOf({ 'records-2026-10.json': files['records-2026-10.json'] })), '这个文件打不开，不是有效的备份', '没有 main.json');
+  eq(backupError(zipOf({ 'main.json': JSON.stringify({ app: 'honey-pot', ...s }) })), '这个文件打不开，不是有效的备份', 'main.json 是旧格式');
+  eq(backupError(zipOf({ 'main.json': files['main.json'].replace('"format":2', '"format":3') })), '这个备份是更新版本的蜜罐导出的，先把这台的蜜罐更新到最新再导入');
+  eq(backupError(zipOf({ 'main.json': '{"app":"honey-pot","format":2,"profile":{}}' })), '备份里没找到预产期，可能不是蜜罐导出的');
+  const changes = JSON.stringify({ mummy: { edits: { 'weight:2026-10-12': Date.now() }, removed: {} } });
+  const nested = zipOf({
+    '蜜罐备份/main.json': files['main.json'],
+    '蜜罐备份/records-2026-10.json': files['records-2026-10.json'],
+    '蜜罐备份/changes-2026-10.json': changes,
+    '__MACOSX/蜜罐备份/main.json': 'junk',
+    '__MACOSX/蜜罐备份/._records-2026-10.json': 'junk',
+  });
+  const back = Sy.readBackup(nested);
+  eq([back.weights, back.edits], [s.weights, {}], '读的是文件夹里的，changes 不理');
 });
 
 // ---------- calendar ----------
@@ -2446,8 +2493,8 @@ test('离线缓存清单里有页面用到的每个文件，清单里的文件�
 
 const Mg = globalThis.Baby.merge;
 const clone = (x) => JSON.parse(JSON.stringify(x));
-// 另一台手机：同一份记录导出再导入，跟真的用文件传过去一样
-const viaFile = (s) => S.parseBackup(S.backupText(s, new Date('2026-10-12T10:00:00Z')));
+// 另一台手机：同一份记录存成文字再读回来、校验一遍，跟真的存过、传过去一样
+const viaFile = (s) => M.normalize(clone(s));
 const statOf = (r, tag) => r.stats.find((s) => s.tag === tag) || { added: 0, updated: 0, dropped: 0, kept: 0 };
 const stat = (tag, added, updated, dropped, kept, unit = 'entry') => ({ tag, unit, added, updated, dropped, kept });
 
@@ -2799,16 +2846,24 @@ test('合并：旧备份没有删过的标记照样能合；标记半年后清�
   const old = clone(M.createState({ dueDate: DUE }));
   delete old.removed;
   M.upsertWeight(old, '2026-10-01', 55);
-  const parsed = S.parseBackup(JSON.stringify(old));
+  const parsed = M.normalize(clone(old));
   eq(parsed.removed, {});
   eq(Mg.merge(M.createState({ dueDate: DUE }), parsed).added, 1);
   const today = D.today();
   eq(Object.keys(Mg.clean({
     a: { on: today, sig: '0a1b2c3d' },
-    b: { on: D.addDays(today, -200), sig: '0a1b2c3d' },
+    b: { on: D.addDays(today, -220), sig: '0a1b2c3d' },
     c: { on: today, sig: 'xyz' },
     d: null,
   })), ['a']);
+  // 按整月过期（北京时间）：10 月 12 日往前半年是 4 月 15 日，4 月整月都留着，3 月的整月不要
+  const now = Date.UTC(2026, 9, 12, 12);
+  eq(Object.keys(Mg.clean({
+    aprilFirst: { on: '2026-04-01', at: Date.UTC(2026, 2, 31, 16), sig: '0a1b2c3d' },
+    marchLast: { on: '2026-03-31', at: Date.UTC(2026, 2, 31, 15, 59), sig: '0a1b2c3d' },
+    oldApril: { on: '2026-04-01', sig: '0a1b2c3d' },
+    oldMarch: { on: '2026-03-31', sig: '0a1b2c3d' },
+  }, now)), ['aprilFirst', 'oldApril']);
   const store = {};
   for (let i = 0; i < 505; i += 1) Mg.drop(store, `k:${i}`, { i });
   eq([Object.keys(store).length, 'k:0' in store, 'k:504' in store], [500, false, true]);
@@ -2818,23 +2873,63 @@ test('合并：旧备份没有删过的标记照样能合；标记半年后清�
 
 const Sy = globalThis.Baby.sync;
 
-test('云同步：宝宝的日常记录按月分文件，其它在 main.json，拼回来和原来一样', () => {
+/** 一份有改过的时间、删过的标记的记录：妈妈这边的在这个月和上个月，宝宝那边的在这个月（都按现在算，不会过期） */
+function withChanges() {
   const s = viaFile(fullState());
+  const now = Date.now();
+  const lastMonth = now - 40 * 86400e3;
+  // 拼回来时按月份先后读：先写上个月的，键的先后才对得上
+  s.edits['bp:x'] = lastMonth;
+  s.edits['weight:2026-10-10'] = now;
+  s.removed['journal:y'] = { on: D.dayOf(lastMonth), at: lastMonth, sig: '0a1b2c3d' };
+  s.baby.edits['growth:2026-09-15'] = now;
+  s.baby.removed['log:z'] = { on: D.dayOf(now), at: now, sig: '1a2b3c4d' };
+  return viaFile(s);
+}
+
+test('云同步：流水按月放进 records-YYYY-MM.json，改过的时间、删过的标记按月放进 changes-YYYY-MM.json，其它在 main.json；拼回来和原来一样', () => {
+  const s = withChanges();
   Bb.addLog(s.baby, Bb.readLog('diaper', { date: '2026-09-30', time: '23:30', pee: true }, tAt('2026-10-12', '12:00')));
   const parts = Sy.split(s);
-  const monthOfLog = (l) => new Date(l.start).toISOString().slice(0, 7);
-  const months = [...new Set(s.baby.logs.map(monthOfLog))].sort();
-  eq(Object.keys(parts), ['main.json', ...months.map((m) => `logs-${m}.json`)]);
-  eq(JSON.parse(parts['main.json']).baby.logs, [], 'main.json 里不放日常记录');
-  ok(!/"pee"/.test(parts['main.json']), '日常记录都在按月的文件里');
+  const months = [...new Set([...s.baby.logs.map((l) => D.monthOf(l.start)), ...s.kicks.map((k) => D.monthOf(k.start)),
+    ...['journal', 'bp', 'glucose', 'weights'].flatMap((k) => s[k].map((x) => x.date.slice(0, 7)))])].sort();
+  const changeMonths = [D.monthOf(Date.now() - 40 * 86400e3), D.monthOf(Date.now())];
+  eq(Object.keys(parts), ['main.json', ...months.map((m) => `records-${m}.json`), ...changeMonths.map((m) => `changes-${m}.json`)]);
+  const main = JSON.parse(parts['main.json']);
+  eq([main.format, ['journal', 'bp', 'glucose', 'weights', 'kicks', 'edits', 'removed'].filter((k) => k in main), ['logs', 'edits', 'removed'].filter((k) => k in main.baby)], [2, [], []],
+    'main.json 写着格式版本，不放流水、改过的时间、删过的标记');
+  ok(!/"pee"/.test(parts['main.json']) && main.meds.length && main.contractions.length && main.baby.growth.length, '日常记录在按月的文件里，用药、宫缩、生长这些还在 main.json');
+  const oct = JSON.parse(parts['records-2026-10.json']);
+  eq(Object.keys(oct), ['baby_logs', 'journal', 'bp', 'glucose', 'weights', 'kicks'], '一个月的文件里，每样一个键');
+  eq(oct.baby_logs.map((l) => l.id), s.baby.logs.filter((l) => D.monthOf(l.start) === '2026-10').map((l) => l.id));
+  const thisMonth = JSON.parse(parts[`changes-${changeMonths[1]}.json`]);
+  eq(thisMonth, { mummy: { edits: { 'weight:2026-10-10': s.edits['weight:2026-10-10'] }, removed: {} },
+    baby: { edits: { 'growth:2026-09-15': s.baby.edits['growth:2026-09-15'] }, removed: { 'log:z': s.baby.removed['log:z'] } } }, '妈妈的在 mummy，宝宝的在 baby');
+  eq(JSON.parse(parts[`changes-${changeMonths[0]}.json`]), { mummy: { edits: { 'bp:x': s.edits['bp:x'] }, removed: { 'journal:y': s.removed['journal:y'] } } }, '宝宝那边这个月没有就不写');
   eq(Sy.join(parts), s);
   const preg = viaFile(M.createState({ dueDate: DUE }));
-  eq(Object.keys(Sy.split(preg)), ['main.json'], '还没出生只有一个文件');
+  eq(Object.keys(Sy.split(preg)), ['main.json'], '刚开始用、什么都没记只有一个文件');
   eq(Sy.join(Sy.split(preg)), preg);
-  eq(Sy.join({ 'logs-2026-10.json': '[]' }), null, '没有 main.json 拼不出来');
-  const legacy = JSON.parse(parts['main.json']);
-  legacy.baby.logs = [s.baby.logs[0]];
-  eq(Sy.join({ ...parts, 'main.json': JSON.stringify(legacy) }).baby.logs.length, s.baby.logs.length, 'main.json 里也有记录时合在一起、不重复');
+  eq(Sy.join({ 'records-2026-10.json': '{}' }), null, '没有 main.json 拼不出来');
+  eq([Sy.formatOf(parts['main.json']), Sy.formatOf('{"profile":{}}')], [2, 1]);
+});
+
+test('云同步：以前整份写在一起的 main.json 照样读得出来，和新格式的文件放在一起也不重复', () => {
+  const s = withChanges();
+  const legacy = JSON.stringify({ app: 'honey-pot', ...Mg.shareable(s) });
+  eq(Sy.formatOf(legacy), 1);
+  eq(Sy.join({ 'main.json': legacy }), s, '流水、改过的时间、删过的标记都在里面');
+  eq(Sy.join({ ...Sy.split(s), 'main.json': legacy }), s, '按月的文件里也有：不重复');
+});
+
+test('云同步、本机存储都按北京时间分月：月底最后一分钟算这个月，下个月零点算下个月', () => {
+  const s = viaFile(fullState());
+  s.baby.logs = [Date.UTC(2026, 9, 31, 15, 59), Date.UTC(2026, 9, 31, 16, 0)].map((start, i) => ({ id: `dp-${i}`, type: 'diaper', start, pee: true, poo: false, color: '', note: '' }));
+  s.kicks = [];
+  eq(Object.keys(Bb.byMonth(s.baby.logs)), ['2026-10', '2026-11'], '本机存储');
+  eq(Object.keys(Sy.split(s)).filter((n) => n.startsWith('records-')), ['records-2026-10.json', 'records-2026-11.json'], '云同步');
+  eq(JSON.parse(Sy.split(s)['records-2026-11.json']), { baby_logs: [s.baby.logs[1]] }, '只写有的');
+  eq([D.monthOf(Date.UTC(2026, 11, 31, 16)), D.monthOf(Date.UTC(2026, 11, 31, 15, 59, 59, 999))], ['2027-01', '2026-12'], '跨年');
 });
 
 test('云同步：只传变了的文件，某个月的记录全删了就删掉那个文件', () => {
@@ -2847,13 +2942,17 @@ test('云同步：只传变了的文件，某个月的记录全删了就删掉�
     c.remove.forEach((n) => { delete files[n]; });
     return c;
   };
-  const month = `logs-${new Date(s.baby.logs[0].start).toISOString().slice(0, 7)}.json`;
-  eq(sync(), { upload: ['main.json', month], remove: [] }, '第一次全传');
+  Bb.addLog(s.baby, Bb.readLog('diaper', { date: '2026-08-20', time: '09:00', pee: true }, tAt('2026-10-12', '12:00')));
+  const aug = s.baby.logs.find((l) => D.monthOf(l.start) === '2026-08');
+  const month = 'records-2026-10.json';
+  eq(sync(), { upload: ['main.json', 'records-2026-08.json', month], remove: [] }, '第一次全传');
   eq(sync(), { upload: [], remove: [] }, '没变就不传');
-  s.baby.logs[0].note = '改一下';
+  s.baby.logs.find((l) => D.monthOf(l.start) === '2026-10').note = '改一下';
   eq(sync(), { upload: [month], remove: [] }, '改了一条日常记录只传那个月');
   M.upsertWeight(s, '2026-10-11', 56);
-  eq(sync(), { upload: ['main.json'], remove: [] }, '记了体重只传 main.json');
+  eq(sync(), { upload: [month], remove: [] }, '记了体重也只传那个月');
+  s.meds[0].note = '饭后吃';
+  eq(sync(), { upload: ['main.json'], remove: [] }, '改了用药只传 main.json');
   s.prefs.storyCardHidden = '2026-10-12';
   s.prefs.lastBackup = '2026-10-12';
   s.notified['x'] = '2026-10-12';
@@ -2869,9 +2968,10 @@ test('云同步：只传变了的文件，某个月的记录全删了就删掉�
   s.journal[0] = Object.fromEntries(Object.entries(s.journal[0]).reverse());
   s.baby.logs[0] = { ...s.baby.logs[0], extra: '' };
   eq(sync(), { upload: [], remove: [] }, '只是字段顺序变了、多了个空字段：内容一样不传');
-  Bb.removeLog(s.baby, s.baby.logs[0].id);
-  eq(sync(), { upload: ['main.json'], remove: [month] }, '那个月没有记录了：删掉文件，删过的标记在 main.json');
+  Bb.removeLog(s.baby, aug.id);
+  eq(sync(), { upload: [`changes-${D.monthOf(Date.now())}.json`], remove: ['records-2026-08.json'] }, '那个月没有记录了：删掉文件，删过的标记在这个月的 changes');
   files['README.md'] = { sha: 'y', hash: 'z' };
+  files['logs-2026-10.json'] = { sha: 'y', hash: 'z' };
   eq(Sy.changes(Sy.split(s), files).remove, [], '别的文件不碰');
   ok(Sy.hash('a') !== Sy.hash('b') && Sy.hash('蜜罐') === Sy.hash('蜜罐'), '指纹');
 });
@@ -2879,10 +2979,11 @@ test('云同步：只传变了的文件，某个月的记录全删了就删掉�
 test('云同步：main.json 里内置的产检、待产包带不带说明文字算同一份，只存编号的拼回来一样', () => {
   const s = viaFile(fullState());
   const parts = Sy.split(s);
-  const slimText = JSON.stringify(M.slim(JSON.parse(parts['main.json'])));
-  ok(slimText.length < parts['main.json'].length - 2000, `说明文字确实省掉了：${parts['main.json'].length} → ${slimText.length}`);
-  eq(Sy.join({ ...parts, 'main.json': slimText }), s);
-  eq(Sy.changes(parts, { 'main.json': { sha: 'x', hash: Sy.fingerprint('main.json', slimText) } }).upload.includes('main.json'), false, '云端是只存编号的写法、内容一样：不传');
+  const slimText = parts['main.json'];
+  const fullText = JSON.stringify({ ...JSON.parse(slimText), checkups: s.checkups, bag: s.bag });
+  ok(slimText.length < fullText.length - 2000, `main.json 里省掉了说明文字：${fullText.length} → ${slimText.length}`);
+  eq(Sy.join({ ...parts, 'main.json': fullText }), s, '带说明文字的写法拼回来也一样');
+  eq(Sy.changes(parts, { 'main.json': { sha: 'x', hash: Sy.fingerprint('main.json', fullText) } }).upload.includes('main.json'), false, '云端是带说明文字的写法、内容一样：不传');
   const edited = JSON.parse(slimText);
   edited.checkups.find((c) => c.id === 'nt').title = '改过的名字';
   ok(Sy.fingerprint('main.json', JSON.stringify(edited)) !== Sy.fingerprint('main.json', slimText), '用户改过的算变了');
@@ -3080,7 +3181,8 @@ test('合并：盆底肌每次憋几秒按后改的', () => {
   Mg.track(dad, t0 + 1000);
   const r = Mg.merge(mine, viaFile(dad));
   eq([r.state.pelvic.hold, statOf(r, 'pelvicHold').updated], [8, 1]);
-  eq(Sy.changes(Sy.split(dad), { 'main.json': { hash: Sy.fingerprint('main.json', Sy.split(mine)['main.json']) } }).upload, ['main.json'], '改了要传');
+  const minesFiles = Object.fromEntries(Object.entries(Sy.split(mine)).map(([n, text]) => [n, { hash: Sy.fingerprint(n, text) }]));
+  eq(Sy.changes(Sy.split(dad), minesFiles).upload.filter((n) => !n.startsWith('changes-')), ['main.json'], '改了要传（改的时间在这个月的 changes 里）');
 });
 
 test('云同步：每台设备自己的东西不上传，云端只有要同步的', () => {
@@ -3163,7 +3265,7 @@ test('云同步：没变的月份不下载也合得对', () => {
   Mg.track(dad, t0 + 1000);
   const after = Sy.split(dad);
   const changed = Object.keys(after).filter((n) => after[n] !== before[n]);
-  eq(changed, ['logs-2026-10.json'], '爸爸记了一瓶奶只动了十月的文件');
+  eq(changed, ['records-2026-10.json'], '爸爸记了一瓶奶只动了十月的文件');
   const texts = { 'main.json': Sy.split(mine)['main.json'] };
   changed.forEach((n) => { texts[n] = after[n]; });
   const r = Mg.merge(mine, Sy.join(texts));
@@ -3188,17 +3290,19 @@ test('合并：改过的时间最多记 3000 条，多了丢最早的', () => {
   eq([Object.keys(out).length, 'weight:k0' in out, 'weight:k3004' in out, 'weight:k2999' in out], [3000, true, false, true]);
 });
 
-test('合并：时钟快了的手机记的改动时间，超过 1 天就不信；半年以前的也不留', () => {
+test('合并：时钟快了的手机记的改动时间，超过 1 天就不信；半年前那个月以前的整月不留', () => {
   const now = Date.UTC(2026, 9, 12, 12);
   const DAY = 86400000;
   const out = Mg.cleanEdits({
     'weight:soon': now + DAY,
     'weight:ahead': now + DAY + 1,
     'weight:old': now - 180 * DAY,
-    'weight:older': now - 180 * DAY - 1,
+    'weight:april': Date.UTC(2026, 2, 31, 16),
+    'weight:march': Date.UTC(2026, 2, 31, 15, 59),
     'weight:bad': 'x',
   }, now);
-  eq(Object.keys(out).sort(), ['weight:old', 'weight:soon'], '快 1 天以内照留（时区、手机时间差一点），再快就丢掉；正好半年还留');
+  eq(Object.keys(out).sort(), ['weight:april', 'weight:old', 'weight:soon'],
+    '快 1 天以内照留（时区、手机时间差一点），再快就丢掉；半年前是 4 月 15 日，北京时间 4 月整月都留、3 月的不要');
 });
 
 test('合并：老格式的删除标记只记了哪天，按那天零点算', () => {
@@ -3230,7 +3334,8 @@ test('多语言：t() 按键取话、换参数，也认 msg()；词典里没有�
 });
 
 test('多语言：代码里用到的键词典里都有，词典里的都用得上', () => {
-  const sources = [...PAGE.matchAll(/<script src="([^"]+)"/g)].map((m) => m[1]).filter((src) => src.startsWith('js/')).map((src) => readFile(src)).join('\n');
+  const sources = [...PAGE.matchAll(/<script src="([^"]+)"/g)].map((m) => m[1]).filter((src) => src.startsWith('js/') && !src.startsWith('js/vendor/'))
+    .map((src) => readFile(src)).join('\n');
   const used = [...sources.matchAll(/\b(?:msg|t)\(\s*'([^']+)'/g)].map((m) => m[1]);
   ok(used.length > 50, `找到的键太少：${used.length}`);
   const missing = used.filter((k) => !Object.prototype.hasOwnProperty.call(ZH, k));
@@ -3383,15 +3488,15 @@ function threeMonths() {
   return s;
 }
 
-test('日常记录按 UTC 月份分组只有一份：本机存储和云同步分出来的月份一样', () => {
+test('日常记录按北京时间的月份分组只有一份：本机存储和云同步分出来的月份一样', () => {
   const b = newborn('2026-01-15');
-  // 北京时间 11 月 1 日 07:00 是 UTC 10 月 31 日：两边都要算到十月
-  const edge = Date.UTC(2026, 9, 31, 23, 0);
-  b.logs = [{ id: 'dp-a', type: 'diaper', start: edge, pee: true, poo: false, color: '', note: '' }, { id: 'dp-b', type: 'diaper', start: Date.UTC(2026, 10, 1, 1, 0), pee: true, poo: false, color: '', note: '' }];
+  // UTC 10 月 31 日 16:00 是北京时间 11 月 1 日零点：两边都算到十一月
+  const edge = Date.UTC(2026, 9, 31, 16, 0);
+  b.logs = [{ id: 'dp-a', type: 'diaper', start: edge - 60e3, pee: true, poo: false, color: '', note: '' }, { id: 'dp-b', type: 'diaper', start: edge, pee: true, poo: false, color: '', note: '' }];
   eq(Object.keys(Bb.byMonth(b.logs)), ['2026-10', '2026-11']);
   const s = fullState();
   s.baby = b;
-  eq(Object.keys(Sy.split(s)).filter((n) => n.startsWith('logs-')).sort(), ['logs-2026-10.json', 'logs-2026-11.json'], '云同步的文件按同样的月份');
+  eq(JSON.parse(Sy.split(s)['records-2026-11.json']).baby_logs.map((l) => l.id), ['dp-b'], '云同步的文件按同样的月份');
 });
 
 storageTest('本机存储：日常记录按月搬进 IndexedDB；搬的时候新记的也不丢，没写完就关掉也不丢', () => {

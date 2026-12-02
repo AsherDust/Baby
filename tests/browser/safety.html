@@ -3,7 +3,7 @@
 <script src="kit.js"></script>
 <script src="load-core.js"></script>
 <script>
-// 数据安全：备份提醒、导出（下载 / 分享面板）、iPhone 加到主屏幕提示、新版本提示、开始页导入、申请长期保存
+// 数据安全：备份提醒、导出 zip 备份（下载 / 分享面板）、iPhone 加到主屏幕提示、新版本提示、开始页导入（旧版的 .json 不认）、申请长期保存
 localStorage.clear();
 const TODAY = '2026-10-12';
 const APP = `../../index.html?noidb&today=${TODAY}`;
@@ -39,7 +39,11 @@ const rerender = () => {
 const pretend = (props) => { for (const [k, v] of Object.entries(props)) Object.defineProperty(w.navigator, k, { value: v, configurable: true }); };
 const settings = () => d.getElementById('settings-dialog');
 // 选中的文件：真的 File 要到别的线程去读，等的时候虚拟时间会跳走（CI 上读得慢就没等到）；给一个马上读得出来的
-const jsonFile = (content, name = 'b.json') => ({ name, type: 'application/json', size: content.length, text: () => Promise.resolve(content) });
+// 文字按 UTF-8 换成字节（选错文件、旧版的 .json），zip 备份本来就是字节
+const pickedFile = (content, name = 'b.zip') => {
+  const bytes = typeof content === 'string' ? new TextEncoder().encode(content) : content;
+  return { name, type: '', size: bytes.length, arrayBuffer: () => Promise.resolve(bytes.slice().buffer) };
+};
 // 关面板后 app 会 history.back()，等它真的退回去再继续
 const closeSettings = async () => {
   settings().querySelector('[data-action="close-dialog"]').click();
@@ -69,9 +73,11 @@ save(seed);
     rerender();
     log($('.safety'), '过了一周又提醒');
     $('.safety [data-action="export-backup"]').click();
-    const file = JSON.parse(textOf(blobs[blobs.length - 1]));
+    const file = backupOf(blobs[blobs.length - 1], w);
     await wait(0);
-    log(file.prefs.lastBackup === TODAY && file.weights.length === 1, '下载的备份里记着备份日期');
+    log(file.state.prefs.lastBackup === TODAY && file.state.weights.length === 1, '下载的备份里记着备份日期');
+    log(Object.keys(file.files).sort().join() === 'device.json,main.json,records-2026-10.json' && file.files['main.json'].format === 2 && file.files['device.json'].exportedAt,
+      '备份是 zip：main.json、按月的 records 和 device.json，和云端的文件一样，不带改动标记', Object.keys(file.files).join());
     log(state().prefs.lastBackup === TODAY && !$('.safety') && /下载好了/.test(toastText()), '备份后提醒消失，并提示下载好了', toastText());
     log(persistCalls === 1, '有了记录后向浏览器申请长期保存，只申请一次', `调用了 ${persistCalls} 次`);
 
@@ -100,8 +106,8 @@ save(seed);
     $('[data-action="open-settings"]').click();
     settings().querySelector('[data-action="export-backup"]').click();
     await wait(0);
-    log(shared.length === 1 && shared[0].name === '蜜罐备份-2026-10-12.json' && blobs.length === downloads, '手机上弹分享面板，不再下载', `${shared.length} ${shared[0] && shared[0].name} ${blobs.length - downloads}`);
-    log(JSON.parse(textOf(shared[0])).prefs.lastBackup === TODAY && state().prefs.lastBackup === TODAY && /存好了/.test(text('#settings-dialog .backup-state')), '分享完记下备份日期');
+    log(shared.length === 1 && shared[0].name === '蜜罐备份-2026-10-12.zip' && shared[0].type === 'application/zip' && blobs.length === downloads, '手机上弹分享面板，不再下载', `${shared.length} ${shared[0] && shared[0].name} ${blobs.length - downloads}`);
+    log(backupOf(shared[0], w).state.prefs.lastBackup === TODAY && state().prefs.lastBackup === TODAY && /存好了/.test(text('#settings-dialog .backup-state')), '分享完记下备份日期');
     await closeSettings();
 
     backdate();
@@ -136,7 +142,7 @@ save(seed);
     await wait(0);
     log(/建议加到主屏幕/.test(text('#settings-dialog .storage-state')), '设置里仍然说明浏览器里打开有被清理的风险');
     await closeSettings();
-    const backupText = textOf(blobs[blobs.length - 1]);
+    const backupZip = bytesOf(blobs[blobs.length - 1]);
 
     // ---- 手机上不提网页通知，改成导入日历 ----
     w.location.hash = '#/checkups/schedule';
@@ -185,7 +191,7 @@ save(seed);
     const chooseBackup = async () => {
       promptsSoFar = confirms;
       settings().querySelector('[data-action="import-backup"]').click();
-      Object.defineProperty(filePicker, 'files', { value: [jsonFile(Baby.storage.backupText(other, new Date()))] });
+      Object.defineProperty(filePicker, 'files', { value: [pickedFile(Baby.sync.packBackup(other, new Date()))] });
       filePicker.dispatchEvent(new w.Event('change'));
       for (let i = 0; i < 100 && confirms === promptsSoFar; i += 1) await wait(20);
       await wait(0);
@@ -255,118 +261,33 @@ save(seed);
     let picker = null;
     w.HTMLInputElement.prototype.click = function () { if (this.type === 'file') picker = this; };
     const pick = async (content) => {
+      // 上一次的红字先擦掉，等的是这一次的结果
+      const shown = $('form[data-form="onboard"] .form-error');
+      if (shown) shown.textContent = '';
       $('.onboard-import [data-action="import-backup"]').click();
-      Object.defineProperty(picker, 'files', { value: [jsonFile(content)] });
+      Object.defineProperty(picker, 'files', { value: [pickedFile(content)] });
       picker.dispatchEvent(new w.Event('change'));
       for (let i = 0; i < 100 && !$('.hero') && !text('form[data-form="onboard"] .form-error'); i++) await wait(20);
     };
     await pick('不是备份');
     log(/打不开/.test(text('form[data-form="onboard"] .form-error')), '选错文件时在开始页提示', `红字「${text('form[data-form="onboard"] .form-error')}」，提示条「${toastText()}」`);
+    await pick(JSON.stringify({ app: 'honey-pot', exportedAt: new Date().toISOString(), ...seed }, null, 2));
+    log(/旧版蜜罐导出的备份（\.json），新版只能导入 \.zip 的备份/.test(text('form[data-form="onboard"] .form-error')) && !$('.hero'),
+      '旧版导出的 .json 备份：不导入，说明新版只认 zip', text('form[data-form="onboard"] .form-error'));
     pretend({ userAgent: IPHONE, platform: 'iPhone', standalone: true });
     rerender();
     log(/之前在浏览器里记过/.test(text('.onboard-import')), '从主屏幕图标第一次打开，说明怎么把浏览器里的记录搬过来');
     const asked = confirms;
-    await pick(backupText);
+    await pick(backupZip);
     log($('.hero') && state() && state().weights.length === 1 && confirms === asked && /导入好了/.test(toastText()), '在开始页导入备份，直接进首页，不用确认覆盖',
-      `hero=${Boolean($('.hero'))} weights=${state() && state().weights.length} confirms=${confirms - asked} toast=${toastText()} err=${text('form[data-form="onboard"] .form-error')} backup=${backupText.slice(0, 60)}`);
+      `hero=${Boolean($('.hero'))} weights=${state() && state().weights.length} confirms=${confirms - asked} toast=${toastText()} err=${text('form[data-form="onboard"] .form-error')} backup=${backupZip.length} 字节`);
 
-    // ---- 两台手机合并 ----
     pretend({ userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0 Safari/537.36', platform: 'MacIntel' });
     rerender();
-    const sheet = () => d.getElementById('sheet-dialog');
-    const pickMerge = async (content, done = () => sheet().open && $('.merge-sheet')) => {
-      settings().querySelector('[data-action="merge-family"]').click();
-      Object.defineProperty(picker, 'files', { value: [jsonFile(content, 'dad.json')] });
-      picker.dispatchEvent(new w.Event('change'));
-      for (let i = 0; i < 100 && !done(); i++) await wait(20);
-      await wait(0);
-    };
-    const closeSheet = async (action = 'merge-apply') => {
-      sheet().querySelector(`[data-action="${action}"]`).click();
-      await wait(0);
-      if (w.history.state && w.history.state.sheet) await new Promise((r) => w.addEventListener('popstate', () => setTimeout(r, 0), { once: true }));
-    };
-    const dadFile = (change) => {
-      const s = JSON.parse(JSON.stringify(state()));
-      change(s);
-      return Baby.storage.backupText(s, new Date('2026-10-12T13:30:00Z'));
-    };
-    const fromDad = dadFile((s) => {
-      Baby.model.upsertWeight(s, '2026-10-11', 55.6);
-      Baby.journal.add(s, { mood: 'happy', text: '爸爸记的', date: TODAY }, TODAY, Date.now());
-    });
-
     $('[data-action="open-settings"]').click();
     await wait(0);
-    log(/两台手机一起记/.test(text('#settings-dialog .settings-family')) && settings().querySelector('[data-action="share-family"]'), '设置里有「两台手机一起记」');
-    const before = blobs.length;
-    save({ ...state(), prefs: { ...state().prefs, lastBackup: '2026-09-01' } });
-    rerender();
-    settings().querySelector('[data-action="share-family"]').click();
-    await wait(0);
-    const sent = blobs.length === before + 1 && JSON.parse(textOf(blobs[blobs.length - 1]));
-    log(sent && sent.weights.length === 1 && /发给家人/.test(text('#settings-dialog .family-state')) && state().prefs.lastBackup === '2026-09-01',
-      '「发给家人」下载整份记录，说明下一步怎么做，不算备份', text('#settings-dialog .family-state'));
-
-    await pickMerge('不是备份', () => text('#settings-dialog .form-error'));
-    log(/打不开/.test(text('#settings-dialog .form-error')) && !sheet().open, '选错文件时在设置里提示',
-      `设置开着 ${settings().open}，红字「${text('#settings-dialog .form-error')}」，面板开着 ${sheet().open}，提示条「${toastText()}」`);
-    await pickMerge(fromDad);
-    log(!settings().open && /体重\s*加 1 条/.test(text('.merge-sheet')) && /心情\s*加 1 条/.test(text('.merge-sheet')) && /导出的/.test(text('.merge-sheet .dialog-sub')),
-      '合并前先列出要加的', text('.merge-sheet'));
-    log(state().weights.length === 1, '点「合并」之前不动这台的记录');
-    const realSetItem = w.Storage.prototype.setItem;
-    w.Storage.prototype.setItem = function (k, v) {
-      if (k === KEY) throw new w.DOMException('full', 'QuotaExceededError');
-      return realSetItem.call(this, k, v);
-    };
-    sheet().querySelector('[data-action="merge-apply"]').click();
-    await wait(0);
-    w.Storage.prototype.setItem = realSetItem;
-    log(w.Baby.app.state.weights.length === 1 && state().weights.length === 1 && sheet().open && /没保存成功/.test(toastText()),
-      '合并时存不下：提示没保存成功，页面上的记录也退回合并之前，还可以再点一次', `内存 ${w.Baby.app.state.weights.length} 存储 ${state().weights.length} 面板 ${sheet().open} ${toastText()}`);
-    const ui = w.Baby.app.ui;
-    ui.noiseOn = { until: null };
-    await closeSheet();
-    log(ui.noiseOn !== null, '合并家人的记录：正在放的哄睡声音不会被停掉');
-    w.Baby.app.stopNoise();
-    log(state().weights.length === 2 && state().journal.length === 1 && /合并好了，加了 2 条/.test(toastText()) && $('#toast [data-action="undo"]'),
-      '合并后两边的都在，可以撤销', toastText());
-    $('#toast [data-action="undo"]').click();
-    log(state().weights.length === 1 && state().journal.length === 0, '撤销后回到合并之前');
-
-    $('[data-action="open-settings"]').click();
-    await pickMerge(fromDad);
-    await closeSheet();
-    const merged = state();
-    $('[data-action="open-settings"]').click();
-    await pickMerge(fromDad);
-    log(/已经一样了/.test(text('.merge-sheet')) && !sheet().querySelector('[data-action="merge-apply"]'), '同一个文件再合一次：说已经一样了');
-    await closeSheet('close-dialog');
-    const dadDeleted = dadFile((s) => { Baby.journal.remove(s, merged.journal[0].id); });
-    $('[data-action="open-settings"]').click();
-    await pickMerge(dadDeleted);
-    log(/心情\s*跟着对方删 1 条/.test(text('.merge-sheet')), '对方删掉的列出来', text('.merge-sheet'));
-    await closeSheet();
-    log(state().journal.length === 0 && state().weights.length === 2 && /删了 1 条/.test(toastText()), '对方删掉的这台也删了', toastText());
-
-    const dadEdited = dadFile((s) => {
-      Baby.merge.track(s);
-      s.weights[0].kg = 54.9;
-      Baby.merge.track(s);
-    });
-    $('[data-action="open-settings"]').click();
-    await pickMerge(dadEdited);
-    log(/体重\s*改 1 条/.test(text('.merge-sheet')), '对方后来改过的列出来', text('.merge-sheet'));
-    await closeSheet();
-    log(state().weights[0].kg === 54.9 && /改了 1 条/.test(toastText()), '对方后来改过的用对方的', toastText());
-
-    const dadDue = dadFile((s) => { s.profile.dueDate = '2027-02-01'; });
-    $('[data-action="open-settings"]').click();
-    await pickMerge(dadDue);
-    log(text('.merge-sheet .merge-note') === '两边的预产期不一样，用的是这台手机上的', '两边预产期不一样：合并前说一声用的是哪边的', text('.merge-sheet'));
-    await closeSheet('close-dialog');
-
+    log(!settings().querySelector('.settings-family, [data-action="share-family"], [data-action="merge-family"]'), '设置里不再有「两台手机一起记」');
+    await closeSettings();
     w.Baby.model.upsertWeight(w.Baby.app.state, '2026-10-12', 55.5);
     w.Baby.app.persist();
     log(state().edits['weight:2026-10-12'] > Date.now() - 60000, '这台改过的保存时记下时间', JSON.stringify(state().edits));

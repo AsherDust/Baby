@@ -174,9 +174,9 @@ iframe.onload = async () => {
 
     $('[data-action="open-settings"]').click();
     sd.querySelector('[data-action="export-backup"]').click();
-    log(downloads.some((n) => /备份-2026-10-12\.json$/.test(n)), '导出备份', downloads.join());
-    const backup = JSON.parse(textOf(blobs[blobs.length - 1]));
-    log(backup.app === 'honey-pot' && backup.weights.length === 2 && backup.checkups.length === 17, '备份内容完整');
+    log(downloads.some((n) => /备份-2026-10-12\.zip$/.test(n)), '导出备份', downloads.join());
+    const backup = backupOf(blobs[blobs.length - 1], w);
+    log(backup.files['main.json'].app === 'honey-pot' && backup.state.weights.length === 2 && backup.state.checkups.length === 17, '备份内容完整');
     sd.querySelector('[data-action="close-dialog"]').click();
 
     await nav('#/checkups');

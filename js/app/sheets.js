@@ -232,25 +232,51 @@
     showDialog(sheetDialog);
   }
 
-  /** 合并之前先看一眼：每样加几条、改几条、跟着对方删几条，还有要说一声的 */
-  function openMergeSheet(result, when) {
-    const rows = result.stats.filter((s) => s.added || s.updated || s.dropped).map((s) => {
-      const what = ['added', 'updated', 'dropped'].filter((k) => s[k]).map((k) => t(`merge.${k}.${s.unit}`, { n: s[k] })).join('，');
-      return `<li><span>${t(`merge.what.${s.tag}`)}</span><b>${what}</b></li>`;
-    }).join('');
-    const nothing = !result.added && !result.updated && !result.dropped;
+  /** 从云端合进来的每样加几条、改几条、跟着云端删几条：[[名字, 「加 3 条，改 1 条」]] */
+  function syncRows(merged) {
+    return merged.stats.filter((s) => s.added || s.updated || s.dropped).map((s) => [
+      t(`merge.what.${s.tag}`),
+      ['added', 'updated', 'dropped'].filter((k) => s[k]).map((k) => t(`merge.${k}.${s.unit}`, { n: s[k] })).join('，'),
+    ]);
+  }
+
+  /** 传上去的文件给人看的名字：档案、某个月的记录；改过、删过的标记只在没有别的时才说 */
+  function pushedText(pushed) {
+    const month = (name) => {
+      const m = globalThis.Baby.sync.monthOfFile(name);
+      return `${Number(m.slice(0, 4))}年${Number(m.slice(5))}月的记录`;
+    };
+    const names = [];
+    const add = (s) => { if (!names.includes(s)) names.push(s); };
+    for (const name of pushed.upload) {
+      if (name === 'main.json') add('档案、产检、待产包这些');
+      else if (name.startsWith('records-')) add(month(name));
+    }
+    for (const name of pushed.remove) if (name.startsWith('records-')) add(`${month(name)}（那个月的删光了）`);
+    if (!names.length && (pushed.upload.length || pushed.remove.length)) add('改过、删过的标记');
+    return names;
+  }
+
+  /** 同步的变动：上次从云端合进来的每样加几条、改几条、删几条，要说一声的；上次这台传上去了哪些。两样分开记、各有时间 */
+  function openSyncSheet({ merged, pushed }) {
+    const when = (x) => (x && x.at ? `（${app.dayTime(x.at, ui.today)}）` : '');
+    const rows = merged ? syncRows(merged) : [];
+    const files = pushed ? pushedText(pushed) : [];
+    const pulled = !merged ? '<p class="merge-same">还没有从云端合进来过记录。</p>'
+      : merged.restored ? '<p class="merge-same">这台原来没有记录，云端的整份都拿下来了。</p>'
+        : `<ul class="merge-list">${rows.map(([what, n]) => `<li><span>${what}</span><b>${n}</b></li>`).join('')}</ul>`;
     sheetDialog.innerHTML = `
       <div class="dialog-body merge-sheet">
-        ${dialogHead('合并家人的记录', when ? `对方 ${when} 导出的` : '')}
-        ${nothing ? '<p class="merge-same">没有要加的，两边的记录已经一样了。</p>' : `<ul class="merge-list">${rows}</ul>`}
-        ${result.kept ? `<p class="hint">另有 ${result.kept} 条两边不一样，这台改得更晚或者分不出先后，留的是这台手机上的。</p>` : ''}
-        ${result.notes.map((n) => `<p class="merge-note">${A.icon.alert}<span>${t(n)}</span></p>`).join('')}
-        ${nothing ? '' : '<p class="hint">两边都改过的同一条，用后改的那次；对方删掉的，这台也删掉。合完马上可以撤销。</p>'}
+        ${dialogHead('同步的变动')}
+        <h3 class="merge-head">上次从云端合进来的${when(merged)}</h3>
+        ${pulled}
+        ${merged && merged.kept ? `<p class="hint">另有 ${merged.kept} 条两边不一样，这台改得更晚或者分不出先后，留的是这台手机上的。</p>` : ''}
+        ${merged ? merged.notes.map((n) => `<p class="merge-note">${A.icon.alert}<span>${t(n)}</span></p>`).join('') : ''}
+        <h3 class="merge-head">上次传到云端的${when(pushed)}</h3>
+        ${files.length ? `<ul class="merge-list merge-files">${files.map((s) => `<li><span>${esc(s)}</span></li>`).join('')}</ul>` : '<p class="merge-same">还没有传上去过文件。</p>'}
         <div class="dialog-actions">
           <span class="spacer"></span>
-          ${nothing ? '<button type="button" class="btn" data-action="close-dialog">好的</button>' : `
-            <button type="button" class="btn btn-ghost" data-action="close-dialog">取消</button>
-            <button type="button" class="btn" data-action="merge-apply">合并</button>`}
+          <button type="button" class="btn" data-action="close-dialog">好的</button>
         </div>
       </div>`;
     showDialog(sheetDialog);
@@ -351,7 +377,7 @@
         ${app.viewCloudSettings()}
         <section class="settings-data">
           <h3>数据</h3>
-          <p class="hint">${app.cloudOn() ? '记录存在这台设备的浏览器里，云端也有一份。想自己再留一份，可以导出备份文件。' : '记录只存在这台设备的这个浏览器里。换浏览器、清理浏览器数据之前，先导出一份备份。'}</p>
+          <p class="hint">${app.cloudOn() ? '记录存在这台设备的浏览器里，云端也有一份。想自己再留一份，可以导出备份文件；开着云同步时不能导入备份。' : '记录只存在这台设备的这个浏览器里。换浏览器、清理浏览器数据之前，先导出一份备份。'}</p>
           <p class="hint backup-state">${app.state.prefs.lastBackup ? `上次备份：${D.formatDate(app.state.prefs.lastBackup)}。` : '还没备份过。'}</p>
           <p class="hint storage-state" hidden></p>
           <div class="btn-row">
@@ -360,16 +386,6 @@
             <button type="button" class="btn btn-ghost btn-sm" data-action="reset-checkups">恢复默认产检日程</button>
             <button type="button" class="btn btn-ghost btn-sm" data-action="reset-bag">恢复默认待产包</button>
             <button type="button" class="btn btn-quiet btn-sm" data-action="clear-all">清空全部数据</button>
-          </div>
-        </section>
-        <section class="settings-data settings-family">
-          <h3>两台手机一起记</h3>
-          <p class="hint">爸爸妈妈各用各的手机记也行：一台点「发给家人」，用微信把文件发过去；另一台点「合并家人的记录」，选这个文件。两边的记录合在一起，谁记的都不会丢。合完再发回去一份，两台就一样了。</p>
-          <p class="hint">苹果手机在微信里收到文件后，先点右上角「…」选「用其他应用打开」，存到「文件」里，再回来选它。</p>
-          <p class="hint family-state" hidden></p>
-          <div class="btn-row">
-            <button type="button" class="btn btn-ghost btn-sm" data-action="share-family">${A.icon.share}发给家人</button>
-            <button type="button" class="btn btn-ghost btn-sm" data-action="merge-family">${A.icon.merge}合并家人的记录</button>
           </div>
         </section>
         <section class="settings-data settings-update">
@@ -522,6 +538,6 @@
 
   Object.assign(app, {
     showDialog, dialogHead, onDialogClose, closeDialog, openGlucoseSheet, openUltrasoundSheet, openJournalSheet, openMoodDaySheet, fillFromReport, openSettings,
-    openCheckupDialog, openMedDialog, openMergeSheet, formError, submitButton
+    openCheckupDialog, openMedDialog, openSyncSheet, syncRows, pushedText, formError, submitButton
   });
 })();

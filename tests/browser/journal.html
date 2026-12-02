@@ -200,7 +200,7 @@ iframe.onload = async () => {
     $('[data-action="open-settings"]').click();
     d.getElementById('settings-dialog').querySelector('[data-action="export-backup"]').click();
     await wait(10);
-    const backup = JSON.parse(textOf(blobs[blobs.length - 1]));
+    const backup = backupOf(blobs[blobs.length - 1], w).state;
     log(Array.isArray(backup.journal) && backup.journal.length === 47, '备份里包含心情日记');
     d.getElementById('settings-dialog').querySelector('[data-action="close-dialog"]').click();
 

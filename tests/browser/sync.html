@@ -7,7 +7,9 @@
 // 云同步：用内存里假的 GitHub（实现用到的那几个接口），妈妈、爸爸两台手机轮流打开同步
 localStorage.clear();
 const TODAY = '2026-10-12';
-const CLOUD = `${KEY}:cloud`;
+const CLOUD = 'honey-pot:cloud:v2';
+// 旧版存云同步设置的键（云端还是整份写在一起的 main.json 的时候）
+const OLD_CLOUD = `${KEY}:cloud`;
 const PENDING = `${Baby.storage.KEY2}:pending`;
 const TOKEN = 'github_pat_good';
 const PASSWORD = '蜜罐honey2026!';
@@ -287,10 +289,12 @@ const sinceCalls = () => {
     const momId = w.Baby.app.cloud.device.id;
     const message = (calls().find((c) => c.path === '/git/commits') || { body: {} }).body.message || '';
     log(message.includes('妈妈的手机') && message.includes(momId), '提交说明里写着是哪台设备传的', message);
-    log(status() === 'idle' && names().join() === 'README.md,honey-pot/main.json', '连上以后传上去：仓库里多了 honey-pot/main.json', `${status()} ${names()}`);
-    log(calls().some((c) => c.method === 'PATCH') && !calls().some((c) => c.method === 'PUT'), '仓库不是空的：用一次提交传上去');
+    const ours = () => names().filter((n) => n.startsWith('honey-pot/'));
+    log(status() === 'idle' && ours().includes('honey-pot/main.json') && ours().includes('honey-pot/records-2026-10.json') && ours().every((n) => /^honey-pot\/(main|(records|changes)-\d{4}-\d{2})\.json$/.test(n)),
+      '连上以后传上去：仓库里多了 main.json 和按月的 records', `${status()} ${names()}`);
+    log(calls().filter((c) => c.method === 'PATCH').length === 1 && !calls().some((c) => c.method === 'PUT'), '仓库不是空的：所有文件用一次提交传上去');
     const env = JSON.parse(remote('main.json'));
-    log(env.cipher === 'AES-GCM' && env.kdf.name === 'PBKDF2' && env.zip === 'gzip' && !/叶酸|dueDate|豆豆/.test(remote('main.json')), '云端是加密过的乱码，看不到记录', remote('main.json').slice(0, 80));
+    log(env.v === 2 && env.cipher === 'AES-GCM' && env.kdf.name === 'PBKDF2' && env.zip === 'gzip' && !/叶酸|dueDate|豆豆/.test(remote('main.json')), '云端是加密过的乱码，看不到记录', remote('main.json').slice(0, 80));
     log(cloud().key && !('password' in cloud()) && !Object.values(cloud()).includes(PASSWORD), '这台手机记下钥匙，不存密码');
     log(/记录已经传上去/.test(toastText()) && $('.cloud-badge.cloud-idle'), '提示传好了，页头出现小云朵', toastText());
     await openSettings();
@@ -313,7 +317,10 @@ const sinceCalls = () => {
     await settled();
     await until(() => repo.head() !== before);
     const trees = calls().filter((c) => c.path === '/git/trees');
-    log(repo.head() !== before && trees.length === 1 && trees[0].body.tree.map((e) => e.path).join() === 'honey-pot/main.json', '连着改两次只传一次', JSON.stringify(trees.map((t) => t.body.tree.map((e) => e.path))));
+    const thisMonth = w.Baby.dates.monthOf(Date.now());
+    log(repo.head() !== before && trees.length === 1
+      && trees[0].body.tree.map((e) => e.path).sort().join() === `honey-pot/changes-${thisMonth}.json,honey-pot/main.json,honey-pot/records-2026-10.json`,
+    '连着改两次只传一次：体重在十月的 records，共用的设置在 main.json，改的时间在这个月的 changes', JSON.stringify(trees.map((t) => t.body.tree.map((e) => e.path))));
     calls = sinceCalls();
     const r = await w.Baby.app.cloud.syncNow('manual');
     log(r.ok && calls().length === 1 && calls()[0].path === '/git/ref/heads/main', '没有改动时同步只问一下分支到哪了', JSON.stringify(calls().map((c) => c.path)));
@@ -355,9 +362,10 @@ const sinceCalls = () => {
     momState.notified = { ...momState.notified, 'test-reminder': TODAY };
     calls = sinceCalls();
     await open(null, { ...mom, [KEY]: JSON.stringify(momState) });
-    await until(() => /合进来了/.test(toastText()));
+    await until(() => /云端有新的记录/.test(toastText()));
     await settled();
-    log(state().journal.some((e) => e.text === '爸爸今天哄睡成功') && /加了 1 条/.test(toastText()), '打开时自动拉云端的，爸爸记的合进来了', toastText());
+    log(state().journal.some((e) => e.text === '爸爸今天哄睡成功') && /云端有新的记录：心情加 1 条/.test(toastText()) && $('#toast [data-action="cloud-report"]'),
+      '打开时自动拉云端的，爸爸记的合进来了：提示里写着是哪样，带「详情」', toastText());
     log(w.Baby.app.cloud.device.id === momId, '重新打开还是同一个设备编号');
     log(!calls().some((c) => ['PATCH', 'PUT', 'POST'].includes(c.method)), '只是拉到了新的，这台没改记录：不提交', JSON.stringify(calls().filter((c) => c.path === '/git/trees').map((c) => c.body.tree.map((e) => e.path))));
     calls = sinceCalls();
@@ -373,8 +381,8 @@ const sinceCalls = () => {
     await settled();
     await until(() => status() === 'idle');
     await open(null, dad);
-    await until(() => /删了 1 条/.test(toastText()));
-    log(!state().journal.some((e) => e.text === '爸爸今天哄睡成功'), '妈妈删掉的，爸爸那边同步后也删了', toastText());
+    await until(() => /删 1 条/.test(toastText()));
+    log(!state().journal.some((e) => e.text === '爸爸今天哄睡成功') && /心情跟着对方删 1 条/.test(toastText()), '妈妈删掉的，爸爸那边同步后也删了', toastText());
 
     // ---- 断网 ----
     repo.offline = true;
@@ -547,16 +555,26 @@ const sinceCalls = () => {
     log(res.ok, '文件换回来以后同步照常');
 
     // ---- 以后的版本：内置的产检、待产包只存编号，不带说明文字 ----
-    // 照 cloud.js 的格式加密，当成别的手机传上去的
-    const sealAs = async (name, plain, { zip = true } = {}) => {
-      const c = cloud();
+    // 照 cloud.js 的格式加密，当成别的手机传上去的；v: 1 是旧版的格式（附加认证数据只是文件名）
+    const sealAs = async (name, plain, { zip = true, v = 2, c = cloud() } = {}) => {
       const bin64 = (b) => { let s = ''; b.forEach((x) => { s += String.fromCharCode(x); }); return btoa(s); };
       // 老的 iPhone 没有 CompressionStream：传上去的是没压缩的（zip: null）
       const zipped = zip ? new Uint8Array(await new Response(new Blob([enc.encode(plain)]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer()) : enc.encode(plain);
       const key = await crypto.subtle.importKey('raw', Uint8Array.from(atob(c.key), (ch) => ch.charCodeAt(0)), 'AES-GCM', false, ['encrypt']);
       const iv = crypto.getRandomValues(new Uint8Array(12));
-      const data = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: enc.encode(name) }, key, zipped));
-      return JSON.stringify({ app: 'honey-pot', v: 1, kdf: { name: 'PBKDF2', hash: 'SHA-256', iter: c.iter, salt: c.salt }, cipher: 'AES-GCM', iv: bin64(iv), zip: zip ? 'gzip' : null, data: bin64(data) });
+      const aad = enc.encode(v === 1 ? name : `honey-pot:v${v}:${name}`);
+      const data = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: aad }, key, zipped));
+      return JSON.stringify({ app: 'honey-pot', v, kdf: { name: 'PBKDF2', hash: 'SHA-256', iter: c.iter, salt: c.salt }, cipher: 'AES-GCM', iv: bin64(iv), zip: zip ? 'gzip' : null, data: bin64(data) });
+    };
+    // 解开云端的一个文件看看里面是什么；v: 1 是旧版解的办法
+    const openAs = async (name, { v = 2, c = cloud() } = {}) => {
+      const env = JSON.parse(remote(name));
+      const unbin = (s) => Uint8Array.from(atob(s), (ch) => ch.charCodeAt(0));
+      const key = await crypto.subtle.importKey('raw', unbin(c.key), 'AES-GCM', false, ['decrypt']);
+      const aad = enc.encode(v === 1 ? name : `honey-pot:v${v}:${name}`);
+      const body = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unbin(env.iv), additionalData: aad }, key, unbin(env.data)));
+      const plain = env.zip ? new Uint8Array(await new Response(new Blob([body]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()) : body;
+      return new TextDecoder().decode(plain);
     };
     const slimMain = w.Baby.model.slim(JSON.parse(w.Baby.sync.split(w.Baby.app.state)['main.json']));
     log(!w.Baby.app.state.checkups.find((c) => c.id === 'w41').done && !w.Baby.app.state.bag.find((b) => b.id === 'diapers').done, '41 周产检、纸尿裤这台还没勾');
@@ -603,7 +621,7 @@ const sinceCalls = () => {
       '存储满了存不下拉下来的：照实说，页面上也先不显示', said(res));
     w.Baby.app.ui.noiseOn = { until: null };
     res = await sync();
-    log(res.ok && state().weights.some((x) => x.date === '2026-10-11') && /合进来了：加了 1 条/.test(toastText()), '有地方了再同步：合进来，说加了几条', toastText());
+    log(res.ok && state().weights.some((x) => x.date === '2026-10-11') && /云端有新的记录：体重加 1 条/.test(toastText()), '有地方了再同步：合进来，说加了几条', toastText());
     log(w.Baby.app.ui.noiseOn !== null, '云端合进来新记录：正在放的哄睡声音不会被停掉');
     w.Baby.app.stopNoise();
 
@@ -695,25 +713,34 @@ const sinceCalls = () => {
     fill({ repo: 'AsherDust/BabySync', token: TOKEN, password: PASSWORD, confirm: PASSWORD });
     await until(() => !setupOpen());
     await settled();
-    const months = names().filter((x) => /logs-/.test(x));
-    log(calls().some((c) => c.method === 'PUT') && names().includes('honey-pot/main.json') && months.join() === `honey-pot/logs-${TODAY.slice(0, 7)}.json`, '空仓库也能用，宝宝的日常记录按月单独放', names().join());
+    const oct = `honey-pot/records-${TODAY.slice(0, 7)}.json`;
+    log(calls().some((c) => c.method === 'PUT') && names().includes('honey-pot/main.json') && names().includes(oct) && names().includes('honey-pot/records-2026-06.json'),
+      '空仓库也能用，流水按月放', names().join());
+    const octText = await openAs(`records-${TODAY.slice(0, 7)}.json`);
+    log(!/"type":"(sleep|diaper)"/.test(await openAs('main.json')) && /"baby_logs":\[\{/.test(octText) && /"weights":/.test(octText), '宝宝的日常记录、体重在按月的 records 里，不在 main.json 里');
     calls = sinceCalls();
     w.Baby.baby.addLog(w.Baby.app.state.baby, w.Baby.baby.readLog('diaper', { date: TODAY, time: '10:00', pee: true }, w.Baby.baby.msAt(TODAY, '12:00')));
     w.Baby.app.persist();
     await settled();
     await until(() => calls().some((c) => c.method === 'PATCH'));
     const t = calls().find((c) => c.path === '/git/trees');
-    log(t && t.body.tree.map((e) => e.path).join() === `honey-pot/logs-${TODAY.slice(0, 7)}.json`, '记了一次尿布，只传当月的文件', t && JSON.stringify(t.body.tree.map((e) => e.path)));
+    log(t && t.body.tree.map((e) => e.path).join() === oct, '记了一次尿布，只传当月的文件', t && JSON.stringify(t.body.tree.map((e) => e.path)));
 
     // ---- 一个月的记录删光了：云端那个月的文件也删掉 ----
+    const sepFile = 'honey-pot/records-2026-09.json';
+    const inSep = (x) => x.date.startsWith('2026-09');
+    for (const k of ['weights', 'bp', 'glucose', 'journal']) w.Baby.app.state[k] = w.Baby.app.state[k].filter((x) => !inSep(x));
+    w.Baby.app.persist();
+    await until(() => !names().includes(sepFile));
+    log(!names().includes(sepFile) && names().includes(oct), '九月的体重、血压、血糖、心情删光了：云端九月的文件也删掉', names().join());
     const sep = w.Baby.baby.addLog(w.Baby.app.state.baby, w.Baby.baby.readLog('diaper', { date: '2026-09-20', time: '10:00', pee: true }, w.Baby.baby.msAt(TODAY, '12:00')));
     w.Baby.app.persist();
-    await until(() => names().includes('honey-pot/logs-2026-09.json'));
-    log(names().includes('honey-pot/logs-2026-09.json'), '补记一条九月的：云端多了九月的文件');
+    await until(() => names().includes(sepFile));
+    log(names().includes(sepFile), '补记一条九月的：云端又有了九月的文件');
     w.Baby.baby.removeLog(w.Baby.app.state.baby, sep.id);
     w.Baby.app.persist();
-    await until(() => !names().includes('honey-pot/logs-2026-09.json'));
-    log(!names().includes('honey-pot/logs-2026-09.json') && names().includes(`honey-pot/logs-${TODAY.slice(0, 7)}.json`), '九月删光了：云端九月的文件也删掉', names().join());
+    await until(() => !names().includes(sepFile));
+    log(!names().includes(sepFile) && names().includes(oct), '又删光了：云端九月的文件也删掉', names().join());
 
     // ---- 云端的预产期和这台不一样：合进来时说一声 ----
     // 分不出先后时两台按内容选同一个，2026-08-10 比这台的 2026-08-20 排在前面，用云端的
@@ -725,11 +752,107 @@ const sinceCalls = () => {
     await until(() => /预产期不一样/.test(toastText()));
     log(/两边的预产期不一样，用的是对方后来改的/.test(toastText()) && w.Baby.app.state.profile.dueDate === '2026-08-10', '云端的预产期和这台不一样：提示条里说一声', toastText());
 
+    // ---- 拉取：云端没变、这台也没改过的文件不下载；这台改了还没传的那份要下载来比 ----
+    await settled();
+    const blobReads = () => {
+      const since = sinceCalls();
+      return () => since().filter((c) => c.path.startsWith('/git/blobs/')).length;
+    };
+    const med = (id, name) => ({ id, name, kind: 'supplement', dose: '', start: '2026-10-01', end: null, note: '' });
+    const dadMain = JSON.parse(w.Baby.sync.split(w.Baby.app.state)['main.json']);
+    dadMain.meds.push(med('m-dad1', '铁剂'));
+    await repo.commitOther('honey-pot/main.json', await sealAs('main.json', JSON.stringify(dadMain)));
+    let reads = blobReads();
+    res = await sync();
+    log(res.ok && reads() === 1 && w.Baby.app.state.meds.some((m) => m.id === 'm-dad1'), '别的手机只改了 main.json：只下载这一个文件', `下载了 ${reads()} 个`);
+    // 先别自动传：这台改了一瓶奶还没传上去，别的手机又只动了 main.json
+    const quick = { ...w.Baby.app.cloud.settings };
+    Object.assign(w.Baby.app.cloud.settings, { debounce: 3600e3, maxWait: 3600e3 });
+    const bottle = w.Baby.app.state.baby.logs.find((l) => l.type === 'bottle' && Number(l.ml) === 90);
+    bottle.ml = 95;
+    w.Baby.app.persist();
+    const dadMain2 = JSON.parse(await openAs('main.json'));
+    dadMain2.meds.push(med('m-dad2', '钙片'));
+    await repo.commitOther('honey-pot/main.json', await sealAs('main.json', JSON.stringify(dadMain2)));
+    reads = blobReads();
+    res = await sync();
+    Object.assign(w.Baby.app.cloud.settings, quick);
+    const sameBottle = () => w.Baby.app.state.baby.logs.find((l) => l.id === bottle.id);
+    log(res.ok && reads() === 3 && Number(sameBottle().ml) === 95 && w.Baby.app.state.meds.some((m) => m.id === 'm-dad2'),
+      '云端变了的 main.json，加上这台改了还没传的十月 records 和这个月的 changes 都下载来比：改成的 95 ml 没被云端的 90 ml 盖掉', `下载了 ${reads()} 个，${sameBottle().ml} ml`);
+    log(JSON.parse(await openAs(oct.replace('honey-pot/', ''))).baby_logs.find((l) => l.id === bottle.id).ml == 95, '改的这瓶奶接着传上去了');
+
+    // ---- 合并完马上提示：后面传不上去，提示也已经出了；设置里、详情面板里看得到变了什么 ----
+    Object.assign(w.Baby.app.cloud.settings, { debounce: 3600e3, maxWait: 3600e3 });
+    w.Baby.model.upsertWeight(w.Baby.app.state, TODAY, 56.2);
+    w.Baby.app.persist();
+    const dad3 = w.Baby.sync.join(Object.fromEntries(await Promise.all(names().filter((n) => n.startsWith('honey-pot/')).map(async (n) => [n.slice(10), await openAs(n.slice(10))]))));
+    w.Baby.journal.add(dad3, { mood: 'happy', text: '爸爸记的心情', date: TODAY }, TODAY, Date.now());
+    w.Baby.model.addBp(dad3, { date: TODAY, time: '20:00', sys: '118', dia: '76', pulse: '', note: '' });
+    dad3.meds.push(med('m-dad3', '维生素 C'));
+    const dadParts = w.Baby.sync.split(dad3);
+    await repo.commitOther('honey-pot/main.json', await sealAs('main.json', dadParts['main.json']));
+    await repo.commitOther(oct, await sealAs(oct.slice(10), dadParts[oct.slice(10)]));
+    repo.protect = true;
+    calls = sinceCalls();
+    res = await sync();
+    repo.protect = false;
+    Object.assign(w.Baby.app.cloud.settings, quick);
+    const toastNow = toastText();
+    log(/protected/.test(said(res)) && w.Baby.app.state.journal.some((e) => e.text === '爸爸记的心情') && calls().some((c) => c.method === 'PATCH'),
+      '合进来以后传的时候出错了（分支受保护）', said(res));
+    log(/^云端有新的记录：血压加 1 条，用药和补剂加 1 条 等 3 样/.test(toastNow) && $('#toast [data-action="cloud-report"]'),
+      '传不上去，合并的提示已经出了：每样分开说，超过两样写「等 N 样」，带「详情」', toastNow);
+    const closeSheet = async () => {
+      d.querySelector('#sheet-dialog [data-action="close-dialog"]').click();
+      await wait(0);
+      if (w.history.state && w.history.state.sheet) await new Promise((r) => w.addEventListener('popstate', () => setTimeout(r, 0), { once: true }));
+    };
+    const mergedRows = (t) => /心情\s*加 1 条/.test(t) && /血压\s*加 1 条/.test(t) && /用药和补剂\s*加 1 条/.test(t);
+    $('#toast [data-action="cloud-report"]').click();
+    await until(() => d.getElementById('sheet-dialog').open);
+    let sheetText = text('#sheet-dialog .merge-sheet');
+    log(/同步的变动/.test(sheetText) && mergedRows(sheetText) && /上次传到云端的（(今天|\d+月\d+日) \d\d:\d\d）/.test(sheetText),
+      '点提示条上的「详情」：列出这次合进来的每样加了几条；传上去的那块是上一次传的，写着时间', sheetText);
+    await closeSheet();
+    await openSettings();
+    const mergedLine = /上次合进来（(今天|\d+月\d+日) \d\d:\d\d）：血压加 1 条，用药和补剂加 1 条 等 3 样/;
+    log(mergedLine.test(text('.settings-cloud .cloud-report')), '设置里写着上次合进来了什么', text('.settings-cloud .cloud-report'));
+    await closeSettings();
+    res = await sync();
+    log(res.ok && res.result.push.upload.includes(oct.slice(10)), '分支能推了，再同步就传上去', said(res));
+    // 再记一笔、只传不合：上次合进来的那份还留着，不被盖掉
+    w.Baby.model.upsertWeight(w.Baby.app.state, TODAY, 56.3);
+    w.Baby.app.persist();
+    res = await sync();
+    log(res.ok && !res.result.merge.stats.length && res.result.push.upload.length > 0, '又记了一笔：这次只传、没合');
+    await openSettings();
+    const line = text('.settings-cloud .cloud-report');
+    log(mergedLine.test(line) && /上次传上去（(今天|\d+月\d+日) \d\d:\d\d）：2026年10月的记录/.test(line), '只传不合以后：设置里上次合进来的还在，另写上次传上去了哪些', line);
+    $('.settings-cloud [data-action="cloud-report"]').click();
+    await until(() => d.getElementById('sheet-dialog').open);
+    sheetText = text('#sheet-dialog .merge-sheet');
+    log(mergedRows(sheetText) && /2026年10月的记录/.test(text('#sheet-dialog .merge-files')), '详情面板：合进来的那几样还在，传上去的换成这次的', sheetText);
+    await closeSheet();
+
+    // ---- 开着云同步时不能导入备份：备份会直接盖到云端 ----
+    await openSettings();
+    let pickers = 0;
+    const realClick = w.HTMLInputElement.prototype.click;
+    w.HTMLInputElement.prototype.click = function () { if (this.type === 'file') pickers += 1; else realClick.call(this); };
+    const kept = localStorage.getItem(KEY);
+    d.querySelector('#settings-dialog [data-action="import-backup"]').click();
+    await wait(0);
+    w.HTMLInputElement.prototype.click = realClick;
+    log(!pickers && localStorage.getItem(KEY) === kept && /开着云同步时不能导入备份/.test(text('#settings-dialog .form-error')) && [...d.querySelectorAll('#settings-dialog .settings-data .hint')].some((x) => /开着云同步时不能导入备份/.test(x.textContent)),
+      '开着云同步：点「导入备份」不弹选文件，说要先断开云同步；设置里也写着', text('#settings-dialog .form-error'));
+    await closeSettings();
+
     // ---- 只读到暂存的月份时拦住同步，等 IndexedDB 补齐后再拉、合并、推 ----
     const { app, baby, storage } = w.Baby;
     const addDiaper = (s, date, time) => baby.addLog(s.baby,
       baby.readLog('diaper', { date, time, pee: true }, baby.msAt(TODAY, '12:00')));
-    const october = 'logs-2026-10.json';
+    const october = 'records-2026-10.json';
     const otherPhone = JSON.parse(JSON.stringify(app.state));
     const remoteLog = addDiaper(otherPhone, TODAY, '10:15');
     await repo.commitOther(`honey-pot/${october}`, await sealAs(october, w.Baby.sync.split(otherPhone)[october]));
@@ -741,7 +864,7 @@ const sinceCalls = () => {
     log(await until(() => migrated !== undefined) && migrated && storage.inIndexedDB(), '同步测试把本机两个月的日常记录搬进 IndexedDB');
     const staged = JSON.parse(JSON.stringify(app.state));
     const localOct = addDiaper(staged, TODAY, '10:30');
-    const snap = { ...snapshot(), [PENDING]: JSON.stringify({ '2026-10': staged.baby.logs.filter((l) => new Date(l.start).toISOString().startsWith('2026-10')) }) };
+    const snap = { ...snapshot(), [PENDING]: JSON.stringify({ '2026-10': staged.baby.logs.filter((l) => w.Baby.dates.monthOf(l.start) === '2026-10') }) };
 
     const release = await holdMonthReads('2026-09');
     calls = sinceCalls();
@@ -766,7 +889,7 @@ const sinceCalls = () => {
     const recovered = await until(complete);
     const logIds = () => w.Baby.app.state.baby.logs.map((l) => l.id);
     const expected = [...staged.baby.logs.map((l) => l.id), remoteLog.id].sort().join();
-    log(recovered && logIds().sort().join() === expected && names().includes('honey-pot/logs-2026-09.json'),
+    log(recovered && logIds().sort().join() === expected && names().includes('honey-pot/records-2026-09.json'),
       '读齐以后自动同步：保留九月、十月暂存和云端的新增记录，并上传九月', names().join());
     await open(null, snapshot(), { useIndexedDB: true });
     log(await until(() => w.Baby.app.started) && logIds().sort().join() === expected, '重新打开，从 IndexedDB 读回完整的合并结果');
@@ -775,6 +898,88 @@ const sinceCalls = () => {
     await openSettings();
     d.querySelector('[data-action="clear-all"]').click();
     log(!cloud() && !state() && names().includes('honey-pot/main.json'), '清空全部数据：这台手机的云同步也断开，云端的不删');
+
+    // ---- 从旧版更新过来：云端只有旧版传的整份 main.json ----
+    repo = await fakeGitHub();
+    const bin = (n) => btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(n))));
+    const oldConfig = { repo: 'AsherDust/BabySync', branch: 'main', folder: 'honey-pot', token: TOKEN, key: bin(32), salt: bin(16), iter: 1000, gen: 'old-gen', files: {}, head: null, last: Date.now() - 3600e3 };
+    const oldPhone = Baby.model.normalize(seedScene('main'));
+    Baby.journal.add(oldPhone, { mood: 'happy', text: '旧版记的', date: TODAY }, TODAY, Date.now());
+    await repo.commitOther('honey-pot/main.json', await sealAs('main.json', JSON.stringify({ app: 'honey-pot', ...Baby.merge.shareable(oldPhone) }), { v: 1, c: oldConfig }));
+    // 旧版存着的同步进度：已经同步到云端现在这个提交了，不清掉的话新版以为没什么要拉的
+    oldConfig.head = repo.head();
+    oldConfig.files = { 'main.json': { sha: repo.files()['honey-pot/main.json'], hash: 'old' } };
+    calls = sinceCalls();
+    await open('main', { [OLD_CLOUD]: JSON.stringify(oldConfig) });
+    await until(() => cloud() && cloud().head === repo.head() && status() === 'idle' && calls().some((c) => c.method === 'PATCH'));
+    log(!localStorage.getItem(OLD_CLOUD) && cloud() && cloud().gen !== 'old-gen' && cloud().key === oldConfig.key,
+      '旧版的设置搬到新的键，旧键删掉：这台设备上还开着的旧版页面找不到设置，不再同步');
+    log(state().journal.some((e) => e.text === '旧版记的'), '更新后第一次同步：不管旧的同步进度，云端旧版的整份记录下载下来合进来');
+    const pushedTrees = calls().filter((c) => c.path === '/git/trees');
+    const ourFiles = names().filter((n) => n.startsWith('honey-pot/'));
+    log(pushedTrees.length === 1 && calls().filter((c) => c.method === 'PATCH').length === 1 && ourFiles.length > 2 && ourFiles.every((n) => JSON.parse(repo.blobs.get(repo.files()[n])).v === 2),
+      '按新格式把所有文件一次传上去，每个都是新的信封', ourFiles.join());
+    const newMain = JSON.parse(await openAs('main.json'));
+    log(newMain.format === 2 && !('journal' in newMain) && /旧版记的/.test(await openAs('records-2026-10.json')), 'main.json 是新格式，流水在按月的文件里');
+    log(!await openAs('main.json', { v: 1 }).then(() => true, () => false), '旧版的解法（只拿文件名作附加认证数据）解不开新的文件：旧版停在拉取，推不上去');
+
+    // ---- 云端是以后的版本存的：停下，提示先更新，不往上传 ----
+    const future = { ...newMain, format: 3 };
+    await repo.commitOther('honey-pot/main.json', await sealAs('main.json', JSON.stringify(future)));
+    w.Baby.model.upsertWeight(w.Baby.app.state, TODAY, 56.1);
+    w.Baby.app.persist();
+    calls = sinceCalls();
+    res = await sync();
+    log(res.error?.code === 'newer' && /先把这台的蜜罐更新到最新/.test(said(res)) && !calls().some((c) => c.method === 'PATCH'), 'main.json 是以后的格式：停下，提示先更新，不往上传', said(res));
+    calls = sinceCalls();
+    await sync('poll');
+    log(!calls().length && status() === 'error', '自动同步也先停下');
+    await repo.commitOther('honey-pot/main.json', await sealAs('main.json', JSON.stringify(newMain), { v: 3 }));
+    res = await sync();
+    log(res.error?.code === 'newer' && !calls().some((c) => c.method === 'PATCH'), '信封是以后的版本：一样停下', said(res));
+
+    // ---- 文件多的时候一次最多同时下载 6 个；有一个坏了，剩下的不再下载；坏的说中文，自动同步停下 ----
+    await repo.commitOther('honey-pot/main.json', await sealAs('main.json', JSON.stringify(newMain)));
+    const monthsOf = (year) => Array.from({ length: 12 }, (_, i) => `records-${year}-${String(i + 1).padStart(2, '0')}.json`);
+    const journalOf = (name, i) => JSON.stringify({ journal: [{ id: `j-many-${name.slice(8, 15)}`, date: `${name.slice(8, 15)}-0${(i % 9) + 1}`, mood: 'calm', text: '很多个月', at: Date.now() }] });
+    for (const [i, name] of monthsOf(2025).entries()) await repo.commitOther(`honey-pot/${name}`, await sealAs(name, journalOf(name, i)));
+    // 下载文件时慢一点（真的请求，虚拟时间停着），看同时有几个在下；fast 里的那个马上回
+    const plainFetch = repo.fetch;
+    let inFlight = 0;
+    let most = 0;
+    let fast = null;
+    const blobGets = [];
+    repo.fetch = async (url, opts = {}) => {
+      const sha = String(url).split('/git/blobs/')[1];
+      if (!sha) return plainFetch(url, opts);
+      blobGets.push(sha);
+      inFlight += 1;
+      most = Math.max(most, inFlight);
+      try {
+        if (sha !== fast) for (let i = 0; i < 3; i += 1) await fetch(`guard.js?slow=${Math.random()}`).catch(() => {});
+        return await plainFetch(url, opts);
+      } finally {
+        inFlight -= 1;
+      }
+    };
+    res = await sync();
+    log(res.ok && blobGets.length >= 12 && most === 6, '十二个月的文件要下载：同时最多 6 个', `下载了 ${blobGets.length} 个，最多同时 ${most} 个`);
+    const later = monthsOf(2024);
+    await repo.commitOther(`honey-pot/${later[0]}`, await sealAs(later[0], '{坏了'));
+    for (const [i, name] of later.slice(1).entries()) await repo.commitOther(`honey-pot/${name}`, await sealAs(name, journalOf(name, i)));
+    fast = repo.files()[`honey-pot/${later[0]}`];
+    blobGets.length = 0;
+    most = 0;
+    calls = sinceCalls();
+    res = await sync();
+    await until(() => inFlight === 0);
+    log(res.error?.code === 'format' && said(res) === `${later[0]}：云端的文件不是蜜罐存的，或者坏了` && !calls().some((c) => c.method === 'PATCH'),
+      '解开以后不是 JSON：说中文，说是哪个文件，不往上传', said(res));
+    log(blobGets.length <= 6, '第一个就坏了：已经在下的几个下完，剩下的不再下载', `下载了 ${blobGets.length} 个，一共 12 个`);
+    calls = sinceCalls();
+    await sync('poll');
+    log(!calls().length && status() === 'error', '云端的文件坏了：自动同步先停下，不每几分钟试一次');
+    repo.fetch = plainFetch;
   } catch (e) {
     log(false, '脚本异常', `${e.message}\n${e.stack}`);
   }

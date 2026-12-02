@@ -41,8 +41,8 @@
 
   const isId = (v) => typeof v === 'string' && ID.test(v);
   const { dayOf } = D;
-  /** 日常记录按月分开存（本机 IndexedDB、云端的 logs-YYYY-MM.json）都按 UTC 的月份，两边必须一样，所以只在这里写 */
-  const monthOf = (ms) => new Date(ms).toISOString().slice(0, 7);
+  /** 日常记录按月分开存（本机 IndexedDB、云端和备份的 records-YYYY-MM.json）都按北京时间的月份（dates.js） */
+  const { monthOf } = D;
   /** 日常记录按月分组：{ '2026-10': [记录…] }，每个月里保持原来的顺序 */
   function byMonth(logs) {
     const out = {};

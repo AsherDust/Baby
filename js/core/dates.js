@@ -36,6 +36,12 @@
   /** 毫秒时间戳是本地几点几分（HH:MM） */
   const clockOf = (ms) => `${pad(new Date(ms).getHours())}:${pad(new Date(ms).getMinutes())}`;
 
+  // 按月分开存的（本机 IndexedDB 的日常记录、云端和备份里按月的文件）一律按北京时间（GMT+8）算月份，
+  // 不跟手机的时区走：几台手机在不同的时区也分得一模一样
+  const CN_OFFSET = 8 * 3600000;
+  /** 毫秒时间戳是北京时间的哪个月（YYYY-MM） */
+  const monthOf = (ms) => new Date(ms + CN_OFFSET).toISOString().slice(0, 7);
+
   // 地址栏加 ?today=2026-10-15 可以预览某一天的样子。
   function todayOverride() {
     try {
@@ -142,6 +148,7 @@
     localISO,
     dayOf,
     clockOf,
+    monthOf,
     today,
     addDays,
     diffDays,

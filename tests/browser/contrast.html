@@ -157,16 +157,20 @@ const SHEETS = [
       await wait(600);
       bad = bad.concat(audit(d.querySelector('dialog[open]'), `${scene} #/${route} ${button}`));
     }
-    // 合并家人的记录：合之前看一眼的面板，带两条没合的说明
+    // 云同步的变动：每样加了几条、传上去了哪些，带两条要说一声的
     await open('baby', 'today');
     const dad = JSON.parse(JSON.stringify(w.Baby.app.state));
-    dad.profile.dueDate = '2026-08-20';
+    dad.profile.dueDate = '2026-08-21';
     dad.weights.push({ date: '2026-06-01', kg: 60 });
     dad.baby.birthDate = '2026-08-14';
-    w.Baby.app.previewMerge(w.Baby.storage.backupText(dad, new Date()));
+    const merged = w.Baby.merge.merge(w.Baby.app.state, dad);
+    w.Baby.app.openSyncSheet({
+      merged: { at: Date.now(), restored: false, stats: merged.stats, kept: merged.kept, notes: merged.notes },
+      pushed: { at: Date.now(), upload: ['records-2026-10.json', 'main.json'], remove: [] },
+    });
     await wait(600);
-    log(Boolean(d.querySelector('dialog[open] .merge-note')), '合并面板打开了');
-    bad = bad.concat(audit(d.querySelector('dialog[open]'), 'baby 合并家人的记录'));
+    log(Boolean(d.querySelector('dialog[open] .merge-note')) && Boolean(d.querySelector('dialog[open] .merge-files')), '同步的变动面板打开了');
+    bad = bad.concat(audit(d.querySelector('dialog[open]'), 'baby 同步的变动'));
     // 云同步：设置面板（展开怎么创建 Token），设置好了以后出错时的红字和页头的小云朵
     await open('main', 'today');
     d.querySelector('[data-action="open-settings"]').click();
@@ -174,8 +178,10 @@ const SHEETS = [
     await wait(600);
     d.querySelector('dialog[open] .cloud-help').open = true;
     bad = bad.concat(audit(d.querySelector('dialog[open]'), 'main 云同步设置'));
-    const cloud = { repo: 'AsherDust/BabySync', branch: 'main', folder: 'honey-pot', token: 'x', key: 'AAAA', salt: 'AAAA', iter: 1000, files: {}, head: null, last: Date.now() };
-    await open('main', 'today', { [`${KEY}:cloud`]: cloud });
+    const lastMerged = { at: Date.now(), restored: false, stats: [{ tag: 'journal', unit: 'entry', added: 1, updated: 0, dropped: 0, kept: 0 }], kept: 0, notes: [] };
+    const lastPushed = { at: Date.now(), upload: ['records-2026-10.json'], remove: [] };
+    const cloud = { repo: 'AsherDust/BabySync', branch: 'main', folder: 'honey-pot', token: 'x', key: 'AAAA', salt: 'AAAA', iter: 1000, files: {}, head: null, last: Date.now(), merged: lastMerged, pushed: lastPushed };
+    await open('main', 'today', { 'honey-pot:cloud:v2': cloud });
     w.fetch = async () => new w.Response('{"message":"Bad credentials"}', { status: 401 });
     await wait(600);
     log(Boolean(d.querySelector('.cloud-badge.cloud-error')), '云同步出错时页头的小云朵有红点');

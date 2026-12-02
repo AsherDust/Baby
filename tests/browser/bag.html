@@ -106,7 +106,7 @@ iframe.onload = async () => {
 
     $('[data-action="open-settings"]').click();
     d.getElementById('settings-dialog').querySelector('[data-action="export-backup"]').click();
-    const backup = JSON.parse(textOf(blobs[blobs.length - 1]));
+    const backup = backupOf(blobs[blobs.length - 1], w).state;
     log(Array.isArray(backup.bag) && backup.bag.length === 36, '备份里包含待产包');
     d.getElementById('settings-dialog').querySelector('[data-action="close-dialog"]').click();
 

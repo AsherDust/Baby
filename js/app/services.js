@@ -142,7 +142,7 @@
   }
 
   /**
-   * 整份换掉记录都走这里：导入备份、合并家人的、云端拉下来的、别的标签页改了的。
+   * 整份换掉记录都走这里：导入备份、云端拉下来合并的、别的标签页改了的。
    * 撤销都不能再点了；merged（合进来的，还是这家人这份记录）时白噪音、盆底肌计时、朗读接着放，
    * 不然另一台手机记一笔，这台正哄睡的白噪音就停了；换成别的记录或者清空了才停。
    * 要存的（save）存不下就退回原来的那份并返回 false，页面上显示的和存着的始终一样；
@@ -170,8 +170,9 @@
 
   const safeName = (filename) => filename.replace(/[\\/:*?"<>|]+/g, '-');
 
-  function download(text, filename, type) {
-    const url = URL.createObjectURL(new Blob([text], { type }));
+  /** data 是文字或者字节（Uint8Array，比如 zip 备份） */
+  function download(data, filename, type) {
+    const url = URL.createObjectURL(new Blob([data], { type }));
     const a = document.createElement('a');
     a.href = url;
     a.download = safeName(filename);
@@ -185,8 +186,8 @@
    * 手机上弹系统分享面板（存到「文件」、AirDrop、发给自己），电脑和不支持的浏览器直接下载。
    * 返回 'shared' / 'downloaded' / 'cancelled'。分享必须在点击里同步发起，前面不能有 await
    */
-  async function saveFile(text, filename, type) {
-    const file = isTouch() && typeof File === 'function' ? new File([text], safeName(filename), { type }) : null;
+  async function saveFile(data, filename, type) {
+    const file = isTouch() && typeof File === 'function' ? new File([data], safeName(filename), { type }) : null;
     if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
       try {
         await navigator.share({ files: [file] });
@@ -195,7 +196,7 @@
         if (e.name === 'AbortError') return 'cancelled';
       }
     }
-    download(text, filename, type);
+    download(data, filename, type);
     return 'downloaded';
   }
 
