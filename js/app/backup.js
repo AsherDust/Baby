@@ -38,13 +38,12 @@
       render();
       const message = how === 'shared' ? say('backup') : '备份已经下载好了，放在安全的地方。';
       if (!settingsDialog.open) return toast(message);
-      formError(settingsDialog.querySelector('form'), '');
       settingsDialog.querySelector('.backup-state').textContent = message;
     },
 
     'import-backup'() {
       if (notNow()) return;
-      const form = settingsDialog.open ? settingsDialog.querySelector('form') : document.querySelector('form[data-form="onboard"]');
+      const form = settingsDialog.open ? null : document.querySelector('form[data-form="onboard"]');
       // 开着云同步时导入，备份会直接盖到云端，删过的标记也跟着没了；导入是给不用云同步的时候用的。按钮是灰的
       if (app.cloudOn()) {
         toast('开着云同步时不能导入，先断开云同步');
