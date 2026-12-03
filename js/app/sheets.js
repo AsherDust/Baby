@@ -69,7 +69,7 @@
 
   function dialogHead(title, sub = '') {
     return `
-      <header class="dialog-head">
+      <header class="dialog-head${sub ? ' dialog-head-title-aligned' : ''}">
         <div>
           <h2>${title}</h2>
           ${sub ? `<p class="dialog-sub">${sub}</p>` : ''}
