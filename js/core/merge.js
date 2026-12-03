@@ -1,8 +1,8 @@
 (function () {
   'use strict';
-  // 两台手机合并记录：把对方有、这台没有的加进来；两边都有、内容不一样的同一条，取后改的那边。
-  // 每次保存时比一比哪些记录变了，记下「什么时候改的」（edits）。分不出先后（以前的版本记的、改的时间一样）时：
-  // 合并家人发来的文件以这台为准；云同步（converge）按内容比，两台手机选同一边，免得来回提交。
+  // 云同步合并两台手机的记录：把对方有、这台没有的加进来；两边都有、内容不一样的同一条，取后改的那边。
+  // 每次保存时比一比哪些记录变了，记下「什么时候改的」（edits）。分不出先后（以前的版本记的、改的时间一样）时
+  // 按内容比，两台手机选同一边，免得来回提交。
   // 删掉的记录留一个「删过」的标记（编号 + 内容的指纹，removed）。合并时，另一台上一模一样的那条也删掉，免得删了又回来；
   // 标记只在这一边确实没有这条时才算数，撤销删除后自然就不作数了
   const Baby = globalThis.Baby || (globalThis.Baby = {});
@@ -318,24 +318,16 @@
   // 云同步时分不出先后的：两台按同一个规则选（比内容），不然各留各的，每次同步都来回提交
   const firstOf = (a, b) => JSON.stringify(canon(b)) < JSON.stringify(canon(a));
 
-  /**
-   * 两边都有、内容不一样：后改的那边算；分不出先后时，云同步两台选同一个，
-   * 合并家人的文件交给 fill 补空着的、其余以这台为准。返回要不要换成对方的
-   */
-  function pick(a, b, id, ctx, n, fill) {
+  /** 两边都有、内容不一样：后改的那边算；分不出先后时两台选同一个。返回要不要换成对方的 */
+  function pick(a, b, id, ctx, n) {
     if (same(a, b)) return false;
     const mine = ctx.edits.mine[id] || 0;
     const theirs = ctx.edits.other[id] || 0;
-    if (theirs > mine || (theirs === mine && ctx.converge && firstOf(a, b))) {
+    if (theirs > mine || (theirs === mine && firstOf(a, b))) {
       n.updated += 1;
       return true;
     }
-    if (theirs === mine && ctx.converge) {
-      n.kept += 1;
-      return false;
-    }
-    if (!mine && fill) fill(a, b);
-    if (!same(a, b)) n.kept += 1;
+    n.kept += 1;
     return false;
   }
 
@@ -343,7 +335,7 @@
    * 一种列表：对方删掉了、这边一模一样的那条删掉；对方有、这边没有的加进来，这边删过一模一样的就不加；
    * 两边都有的交给 pick
    */
-  function list(mine, other, tag, key, ctx, fill) {
+  function list(mine, other, tag, key, ctx) {
     const n = counts();
     const otherKeys = new Set(other.map(key));
     const out = mine.filter((x) => {
@@ -360,7 +352,7 @@
       const k = key(x);
       const id = `${tag}:${k}`;
       if (at.has(k)) {
-        if (pick(out[at.get(k)], x, id, ctx, n, fill)) out[at.get(k)] = x;
+        if (pick(out[at.get(k)], x, id, ctx, n)) out[at.get(k)] = x;
         continue;
       }
       const t = ctx.removed.mine[id];
@@ -374,14 +366,14 @@
   }
 
   /** { 编号: 值 } 这种：没有标记删过，靠改过的时间——只有一边有、另一边后来删了的，跟着删 */
-  function map(mine, other, tag, ctx, fill) {
+  function map(mine, other, tag, ctx) {
     const n = counts();
     for (const k of new Set([...Object.keys(mine), ...Object.keys(other)])) {
       const id = `${tag}:${k}`;
       const tMine = ctx.edits.mine[id] || 0;
       const tOther = ctx.edits.other[id] || 0;
       if (has(mine, k) && has(other, k)) {
-        if (pick(mine[k], other[k], id, ctx, n, fill)) mine[k] = other[k];
+        if (pick(mine[k], other[k], id, ctx, n)) mine[k] = other[k];
       } else if (has(other, k)) {
         if (tMine > tOther) continue;
         mine[k] = other[k];
@@ -396,9 +388,9 @@
 
   /**
    * 预产期、宝宝的名字这些一项一项比：后改的那边算。分不出先后的，这边空着就用那边的；
-   * 云同步时两边都填了、又不一样，两台选同一个。返回换成对方的有哪几项
+   * 两边都填了、又不一样，两台选同一个。返回换成对方的有哪几项
    */
-  function fields(a, b, names, fillable, ctx) {
+  function fields(a, b, names, ctx) {
     const taken = [];
     const blank = (v) => v == null || v === '';
     for (const f of names) {
@@ -406,8 +398,8 @@
       const mine = ctx.edits.mine[`info:${f}`] || 0;
       const theirs = ctx.edits.other[`info:${f}`] || 0;
       const tie = mine === theirs;
-      const fill = tie && blank(a[f]) && !blank(b[f]) && (ctx.converge || fillable.includes(f));
-      const settle = tie && ctx.converge && !blank(a[f]) && !blank(b[f]) && firstOf(a[f], b[f]);
+      const fill = tie && blank(a[f]) && !blank(b[f]);
+      const settle = tie && !blank(a[f]) && !blank(b[f]) && firstOf(a[f], b[f]);
       if (theirs > mine || fill || settle) {
         a[f] = b[f];
         taken.push(f);
@@ -415,19 +407,6 @@
     }
     return taken;
   }
-
-  // 没记改过的时间时：这边空着、那边有的补上
-  const fillCheckup = (a, b) => {
-    if (!a.date && b.date) Object.assign(a, { date: b.date, time: b.time });
-    if (!a.done && b.done) a.done = true;
-  };
-  const fillDone = (a, b) => { if (!a.done && b.done) a.done = b.done; };
-  const fillBooking = (a, b) => {
-    fillDone(a, b);
-    if (!a.booked && b.booked) a.booked = b.booked;
-  };
-  const fillEnd = (a, b) => { if (a.end == null && b.end != null) Object.assign(a, b); };
-  const FILLS = { checkup: fillCheckup, bag: fillDone, kick: fillEnd, contraction: fillEnd, log: fillEnd, vaccine: fillBooking, exam: fillBooking };
 
   function mergeBaby(a, b, ctx) {
     const sub = { ...ctx, removed: { mine: a.removed, other: b.removed }, edits: { mine: a.edits, other: b.edits } };
@@ -439,12 +418,12 @@
     if (logs.length < b.logs.length) ctx.notes.push(msg('merge.note.timing'));
 
     const born = a.birthDate !== b.birthDate;
-    const taken = fields(a, b, Object.keys(birthOf(a)), ['name', 'birthTime'], sub);
+    const taken = fields(a, b, Object.keys(birthOf(a)), sub);
     tally(ctx.stats, 'birth', { ...counts(), updated: taken.length }, 'item');
     if (born) ctx.notes.push(msg(taken.includes('birthDate') ? 'merge.note.birthTheirs' : 'merge.note.birthMine'));
 
-    for (const [tag, field, key = byId] of BABY_LISTS) a[field] = list(a[field], tag === 'log' ? logs : b[field], tag, key, sub, FILLS[tag]);
-    for (const [tag, field] of BABY_MAPS) map(a[field], b[field], tag, sub, FILLS[tag]);
+    for (const [tag, field, key = byId] of BABY_LISTS) a[field] = list(a[field], tag === 'log' ? logs : b[field], tag, key, sub);
+    for (const [tag, field] of BABY_MAPS) map(a[field], b[field], tag, sub);
     a.removed = union(a.removed, b.removed);
     a.edits = unionEdits(a.edits, b.edits);
   }
@@ -453,28 +432,27 @@
   const babyTime = (s) => Math.max(s.edits['baby:restored'] || 0, ...Object.values(s.baby.edits), 0);
 
   /**
-   * 把 other（另一台手机导出的，已经校验过）合进 mine，不改 mine。
-   * converge：云同步用，分不出先后的两台选同一个，免得来回提交；合并家人的文件时分不出先后以这台为准。
+   * 把 other（云端拼回来的，已经校验过）合进 mine，不改 mine。分不出先后的两台选同一个，免得来回提交。
    * 返回 { state 合好的, stats [{ tag, unit, added, updated, dropped, kept }], notes 要说一声的（msg）, added, updated, dropped, kept }
    */
-  function merge(mine, other, { converge = false } = {}) {
+  function merge(mine, other) {
     const out = JSON.parse(JSON.stringify(mine));
     const theirs = JSON.parse(JSON.stringify(other));
     const ctx = {
-      converge, stats: [], notes: [], removed: { mine: out.removed, other: theirs.removed }, edits: { mine: out.edits, other: theirs.edits },
+      stats: [], notes: [], removed: { mine: out.removed, other: theirs.removed }, edits: { mine: out.edits, other: theirs.edits },
     };
 
     const due = out.profile.dueDate !== theirs.profile.dueDate;
-    const taken = fields(out.profile, theirs.profile, fieldsOf('profile'), ['preWeight', 'height', 'nickname'], ctx);
+    const taken = fields(out.profile, theirs.profile, fieldsOf('profile'), ctx);
     tally(ctx.stats, 'profile', { ...counts(), updated: taken.length }, 'item');
     if (due) ctx.notes.push(msg(taken.includes('dueDate') ? 'merge.note.dueTheirs' : 'merge.note.dueMine'));
 
-    const prefs = fields(out.prefs, theirs.prefs, fieldsOf('prefs'), [], ctx);
+    const prefs = fields(out.prefs, theirs.prefs, fieldsOf('prefs'), ctx);
     tally(ctx.stats, 'glucoseAfter', { ...counts(), updated: prefs.length }, 'item');
-    const hold = fields(out.pelvic, theirs.pelvic, fieldsOf('pelvic'), [], ctx);
+    const hold = fields(out.pelvic, theirs.pelvic, fieldsOf('pelvic'), ctx);
     tally(ctx.stats, 'pelvicHold', { ...counts(), updated: hold.length }, 'item');
 
-    for (const [tag, field, key = byId] of LISTS) out[field] = list(out[field], theirs[field], tag, key, ctx, FILLS[tag]);
+    for (const [tag, field, key = byId] of LISTS) out[field] = list(out[field], theirs[field], tag, key, ctx);
 
     for (const f of FLAT) {
       const m = f.get(out);

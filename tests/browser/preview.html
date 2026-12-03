@@ -91,7 +91,7 @@ document.querySelector('iframe').addEventListener('load', (e) => {
     B.setGrowth(b, { date: today, weight: '5.4', length: '', head: '' });
     b.milestones.smile = '2026-09-28';
     fw.Baby.merge.track(dad);
-    const r = fw.Baby.merge.merge(fw.Baby.app.state, dad, { converge: true });
+    const r = fw.Baby.merge.merge(fw.Baby.app.state, dad);
     const merged = { at: Date.now(), restored: false, stats: r.stats, kept: r.kept, notes: r.notes };
     const rows = fw.Baby.app.syncRows(merged);
     if (p.get('report') === 'toast') {

@@ -2519,7 +2519,7 @@ test('合并：指纹不管字段顺序和空着的字段；存一遍再读出�
   [['logs'], ['growth', (g) => g.date], ['moments'], ['extraVaccines'], ['stash']].forEach(([field, key]) => check(s.baby, back.baby, field, key));
 });
 
-test('合并：两边各记各的合在一起，分不出先后的同一条以这台为准，空着的补上', () => {
+test('合并：两边各记各的合在一起，分不出先后的同一条两台选同一个，空着的资料补上', () => {
   const base = M.createState({ dueDate: DUE });
   M.upsertWeight(base, '2026-10-01', 55);
   const mine = viaFile(base);
@@ -2538,13 +2538,12 @@ test('合并：两边各记各的合在一起，分不出先后的同一条以�
   const r = Mg.merge(mine, other);
   eq(mine, before, '不改这台原来的');
   const s = r.state;
-  eq(s.weights.map((w) => [w.date, w.kg]), [['2026-10-01', 55], ['2026-10-10', 56], ['2026-10-11', 56.3]]);
-  eq(statOf(r, 'weight'), stat('weight', 1, 0, 0, 1));
+  const back = Mg.merge(other, mine).state;
+  eq(s.weights.map((w) => w.date), ['2026-10-01', '2026-10-10', '2026-10-11']);
+  eq([s.weights, s.checkups, s.bag], [back.weights, back.checkups, back.bag], '同一天的体重、同一项产检、待产包两边不一样又分不出先后：两台选的一样');
   eq(s.journal.map((e) => e.text).sort(), ['我记的', '爸爸记的'].sort());
   ok(s.checkups.some((c) => c.title === '牙科检查'), '对方加的产检');
-  ok(s.checkups.find((c) => c.id === 'nt').done && s.checkups.find((c) => c.id === 'anomaly').date === '2026-10-20', '对方填的日期、勾的做完补上');
-  ok(s.bag.find((x) => x.id === 'diapers').done, '待产包对方勾了的补上');
-  eq(s.profile.height, 160, '这台没填的身高用对方的');
+  eq([s.profile.height, back.profile.height], [160, 160], '这台没填的身高用对方的');
   eq([r.notes, r.added, r.dropped], [[], 3, 0], '体重、心情、产检各加 1 条');
   const again = Mg.merge(s, other);
   eq([again.added, again.dropped], [0, 0], '再合一次没有新的');
@@ -3037,27 +3036,26 @@ test('合并：删了已经同步出去、再撤销，不会被同步又删掉�
   const removed = J.remove(mine, e.id);
   M.removeWeight(mine, '2026-10-10');
   Mg.track(mine, Date.now());
-  const dad2 = Mg.merge(dad, viaFile(mine), { converge: true }).state;
+  const dad2 = Mg.merge(dad, viaFile(mine)).state;
   eq([dad2.journal.length, dad2.weights.length], [0, 0], '爸爸那台跟着删了');
   mine.journal.splice(removed.index, 0, removed.entry);
   M.upsertWeight(mine, '2026-10-10', 56.2);
   Mg.track(mine, Date.now() + 1000);
-  const r = Mg.merge(mine, viaFile(dad2), { converge: true });
+  const r = Mg.merge(mine, viaFile(dad2));
   eq([r.state.journal.map((x) => x.id), r.state.weights.length], [[e.id], 1], '这台撤销的、重记的都还在');
-  const back = Mg.merge(viaFile(dad2), viaFile(r.state), { converge: true });
+  const back = Mg.merge(viaFile(dad2), viaFile(r.state));
   eq([back.state.journal.map((x) => x.id), back.state.weights.length], [[e.id], 1], '爸爸那台也拿回来了');
 });
 
-test('云同步：分不出先后的冲突，两台选同一个，不再来回提交；合并家人的文件还是以这台为准', () => {
+test('云同步：分不出先后的冲突，两台选同一个，不再来回提交', () => {
   const a = viaFile(M.createState({ dueDate: '2027-01-29' }));
   const b = viaFile(M.createState({ dueDate: '2027-02-02' }));
   J.add(a, { mood: 'calm', text: '妈妈写的', date: '2026-10-10' }, '2026-10-12', Date.UTC(2026, 9, 10, 1));
   b.journal = [{ ...a.journal[0], text: '同一条，爸爸那边的字不一样' }];
-  const ab = Mg.merge(a, viaFile(b), { converge: true }).state;
-  const ba = Mg.merge(b, viaFile(a), { converge: true }).state;
+  const ab = Mg.merge(a, viaFile(b)).state;
+  const ba = Mg.merge(b, viaFile(a)).state;
   eq([ab.profile.dueDate, ab.journal[0].text], [ba.profile.dueDate, ba.journal[0].text], '两台选的一样');
   eq(Sy.fingerprint('main.json', Sy.split(ab)['main.json']), Sy.fingerprint('main.json', Sy.split(ba)['main.json']), '两台的文件一样，不会再传');
-  eq([Mg.merge(a, viaFile(b)).state.profile.dueDate, Mg.merge(b, viaFile(a)).state.profile.dueDate], ['2027-01-29', '2027-02-02'], '合并家人的文件：以这台为准');
 });
 
 test('合并：清空宫缩、清除宝宝信息，同步后不会被带回来；撤销了的也不会被再清掉', () => {
@@ -3071,14 +3069,14 @@ test('合并：清空宫缩、清除宝宝信息，同步后不会被带回来�
   M.clearContractions(mine);
   const baby = M.clearBaby(mine, Date.now());
   Mg.track(mine, Date.now());
-  const r = Mg.merge(mine, viaFile(dad), { converge: true });
+  const r = Mg.merge(mine, viaFile(dad));
   eq([r.state.contractions.length, r.state.baby], [0, null], '爸爸那台的不会把它们带回来');
-  const d = Mg.merge(viaFile(dad), viaFile(r.state), { converge: true });
+  const d = Mg.merge(viaFile(dad), viaFile(r.state));
   eq([d.state.contractions.length, d.state.baby, statOf(d, 'babyAll').dropped], [0, null, 1], '爸爸那台跟着清掉');
   M.restoreBaby(mine, baby, Date.now() + 1000);
-  const r2 = Mg.merge(mine, viaFile(d.state), { converge: true });
+  const r2 = Mg.merge(mine, viaFile(d.state));
   ok(r2.state.baby && r2.state.baby.logs.length === baby.logs.length, '撤销清除以后，不会被同步再清掉');
-  ok(Mg.merge(viaFile(d.state), viaFile(r2.state), { converge: true }).state.baby, '爸爸那台也拿回来');
+  ok(Mg.merge(viaFile(d.state), viaFile(r2.state)).state.baby, '爸爸那台也拿回来');
 });
 
 test('备份提醒：只记宝宝的、只记心情日记的也会提醒', () => {
@@ -3211,17 +3209,17 @@ test('合并：删掉的「第一次」、自费疫苗留标记，旧文件带�
   const x = Bb.removeExtraVaccine(mine.baby, xv.id);
   Mg.track(mine, t0 + 1000);
   ok(mine.baby.removed[`moment:${mo.id}`] && mine.baby.removed[`xv:${xv.id}`], '删了有标记');
-  const r = Mg.merge(mine, viaFile(dad), { converge: true }).state;
+  const r = Mg.merge(mine, viaFile(dad)).state;
   eq([r.baby.moments.some((v) => v.id === mo.id), r.baby.extraVaccines.some((v) => v.id === xv.id)], [false, false], '对方没删的旧文件不会带回来');
-  const dad2 = Mg.merge(dad, viaFile(mine), { converge: true }).state;
+  const dad2 = Mg.merge(dad, viaFile(mine)).state;
   eq([dad2.baby.moments.some((v) => v.id === mo.id), dad2.baby.extraVaccines.some((v) => v.id === xv.id)], [false, false], '对方跟着删了');
   mine.baby.moments.splice(m.index, 0, m.item);
   mine.baby.extraVaccines.splice(x.index, 0, x.item);
   Mg.track(mine, Date.now() + 1000);
   eq(mine.baby.removed, {}, '撤销后保存，标记去掉');
-  const r2 = Mg.merge(mine, viaFile(dad2), { converge: true }).state;
+  const r2 = Mg.merge(mine, viaFile(dad2)).state;
   eq([r2.baby.moments.some((v) => v.id === mo.id), r2.baby.extraVaccines.some((v) => v.id === xv.id)], [true, true], '撤销了的不会被对方的标记再删掉');
-  const back = Mg.merge(viaFile(dad2), viaFile(r2), { converge: true }).state;
+  const back = Mg.merge(viaFile(dad2), viaFile(r2)).state;
   eq([back.baby.moments.some((v) => v.id === mo.id), back.baby.extraVaccines.some((v) => v.id === xv.id)], [true, true], '对方也拿回来了');
 });
 
@@ -3244,17 +3242,6 @@ test('云同步：没变的月份不下载也合得对', () => {
   changed.forEach((n) => { texts[n] = after[n]; });
   const r = Mg.merge(mine, Sy.join(texts));
   eq([r.added, r.dropped, r.state.baby.logs.length], [1, 0, mine.baby.logs.length + 1], '九月的没下载，也没被当成删掉');
-});
-
-test('合并：两边都没记改过的时间时，疫苗、体检的「约了」「打完了」互相补上', () => {
-  const mine = viaFile(fullState());
-  const dad = viaFile(mine);
-  Bb.setVaccine(mine.baby, 'bcg', { booked: '2026-10-13' });
-  Bb.setVaccine(dad.baby, 'bcg', { done: '2026-10-14' });
-  Bb.setExam(mine.baby, 'visit', { done: '2026-08-20' });
-  Bb.setExam(dad.baby, 'visit', { booked: '2026-08-19' });
-  const b = Mg.merge(mine, viaFile(dad)).state.baby;
-  eq([b.vaccines.bcg.booked, b.vaccines.bcg.done, b.exams.visit.done, b.exams.visit.booked], ['2026-10-13', '2026-10-14', '2026-08-20', '2026-08-19']);
 });
 
 test('合并：改过的时间最多记 3000 条，多了丢最早的', () => {
@@ -3527,7 +3514,7 @@ storageTest('本机存储：只写改了的月份；写不进去就留在暂存�
   ok(!('2026-08' in box.data) && !keysOf(LS.getItem(MONTHS)).includes('2026-08') && keysOf(LS.getItem(PENDING)).join() === '2026-09', '八月从 IndexedDB 和目录里去掉；九月还在暂存里');
 });
 
-storageTest('本机存储：合并家人的记录时主记录存不下，保留原来的月份暂存，可以重试', () => {
+storageTest('本机存储：合并云端的记录时主记录存不下，保留原来的月份暂存，可以重试', () => {
   const LS = fakeLocalStorage();
   const box = fakeStore();
   const mine = threeMonths();

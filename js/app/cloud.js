@@ -358,7 +358,7 @@
         render();
         return { restored: true };
       }
-      const r = Mg.merge(app.state, remote, { converge: true });
+      const r = Mg.merge(app.state, remote);
       if (JSON.stringify(r.state) === JSON.stringify(M.normalize(JSON.parse(JSON.stringify(app.state))))) return null;
       if (!app.replaceState(r.state, { merged: true })) throw new CloudError('手机存储满了，云端的新记录没存上', 'storage');
       renderSoon();
