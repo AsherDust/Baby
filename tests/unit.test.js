@@ -2578,27 +2578,13 @@ test('合并：对方删掉的这台也删；这台删过的不会加回来；�
   eq(back.state.journal.map((e) => e.id), [e2.id], '对方那台：自己删过的不加回来，这台后来改过的那条宁可留着');
 });
 
-test('合并：内置的产检、待产包，删过的标记按只留编号的样子签的也认', () => {
+test('合并：删掉的内置产检、待产包，另一台跟着删', () => {
   const base = M.createState({ dueDate: DUE });
-  const removeSlim = (s, field, tag, id, slim) => {
-    const [x] = s[field].splice(s[field].findIndex((y) => y.id === id), 1);
-    Mg.drop(s.removed, `${tag}:${id}`, slim(x));
-  };
-  const has = (s, field, id) => s[field].some((x) => x.id === id);
-  const mine = viaFile(base);
-  const other = viaFile(base);
-  removeSlim(other, 'checkups', 'checkup', 'nt', C.slimCheckup);
-  removeSlim(other, 'bag', 'bag', 'diapers', C.slimBagItem);
-  const r = Mg.merge(mine, viaFile(other));
-  ok(!has(r.state, 'checkups', 'nt') && !has(r.state, 'bag', 'diapers'), '对方删掉的这台也删');
-  const back = Mg.merge(viaFile(other), viaFile(mine));
-  ok(!has(back.state, 'checkups', 'nt') && !has(back.state, 'bag', 'diapers'), '对方那台：自己删过的不加回来');
-  mine.checkups.find((c) => c.id === 'anomaly').date = '2026-10-20';
-  removeSlim(other, 'checkups', 'checkup', 'anomaly', C.slimCheckup);
-  ok(has(Mg.merge(mine, viaFile(other)).state, 'checkups', 'anomaly'), '这台填过日期的不跟着删');
   const third = viaFile(base);
   M.removeCheckup(third, 'w28');
-  ok(!has(Mg.merge(viaFile(base), viaFile(third)).state, 'checkups', 'w28'), '按带说明文字的样子签的（现在的写法）照样认');
+  M.removeBagItem(third, 'diapers');
+  const r = Mg.merge(viaFile(base), viaFile(third)).state;
+  ok(!r.checkups.some((c) => c.id === 'w28') && !r.bag.some((x) => x.id === 'diapers'));
 });
 
 test('合并：宝宝 — 这台还没有就整个拿来，同一个宝宝逐项合，出生日期不一样要说', () => {
@@ -2831,19 +2817,18 @@ test('合并：旧备份没有删过的标记照样能合；标记半年后清�
   eq(Mg.merge(M.createState({ dueDate: DUE }), parsed).added, 1);
   const today = D.today();
   eq(Object.keys(Mg.clean({
-    a: { on: today, sig: '0a1b2c3d' },
-    b: { on: D.addDays(today, -220), sig: '0a1b2c3d' },
-    c: { on: today, sig: 'xyz' },
+    a: { on: today, at: Date.now(), sig: '0a1b2c3d' },
+    b: { on: D.addDays(today, -220), at: Date.now() - 220 * 86400000, sig: '0a1b2c3d' },
+    c: { on: today, at: Date.now(), sig: 'xyz' },
     d: null,
-  })), ['a']);
+    noTime: { on: today, sig: '0a1b2c3d' },
+  })), ['a'], '没记时间的标记不要');
   // 按整月过期（北京时间）：10 月 12 日往前半年是 4 月 15 日，4 月整月都留着，3 月的整月不要
   const now = Date.UTC(2026, 9, 12, 12);
   eq(Object.keys(Mg.clean({
     aprilFirst: { on: '2026-04-01', at: Date.UTC(2026, 2, 31, 16), sig: '0a1b2c3d' },
     marchLast: { on: '2026-03-31', at: Date.UTC(2026, 2, 31, 15, 59), sig: '0a1b2c3d' },
-    oldApril: { on: '2026-04-01', sig: '0a1b2c3d' },
-    oldMarch: { on: '2026-03-31', sig: '0a1b2c3d' },
-  }, now)), ['aprilFirst', 'oldApril']);
+  }, now)), ['aprilFirst']);
   const store = {};
   for (let i = 0; i < 505; i += 1) Mg.drop(store, `k:${i}`, { i });
   eq([Object.keys(store).length, 'k:0' in store, 'k:504' in store], [500, false, true]);
@@ -3264,21 +3249,6 @@ test('合并：时钟快了的手机记的改动时间，超过 1 天就不信�
   }, now);
   eq(Object.keys(out).sort(), ['weight:april', 'weight:old', 'weight:soon'],
     '快 1 天以内照留（时区、手机时间差一点），再快就丢掉；半年前是 4 月 15 日，北京时间 4 月整月都留、3 月的不要');
-});
-
-test('合并：老格式的删除标记只记了哪天，按那天零点算', () => {
-  const base = () => {
-    const s = viaFile(M.createState({ dueDate: DUE }));
-    M.upsertWeight(s, '2026-10-10', 56.2);
-    return s;
-  };
-  const other = viaFile(M.createState({ dueDate: DUE }));
-  other.removed['weight:2026-10-10'] = { on: '2026-10-11', sig: Mg.sign(base().weights[0]) };
-  const before = base();
-  before.edits['weight:2026-10-10'] = new Date('2026-10-10T20:00:00').getTime();
-  const after = base();
-  after.edits['weight:2026-10-10'] = new Date('2026-10-11T08:00:00').getTime();
-  eq([Mg.merge(before, other).state.weights.length, Mg.merge(after, other).state.weights.length], [0, 1], '零点以前改的跟着删，零点以后改的留着');
 });
 
 // ---------- 多语言 ----------

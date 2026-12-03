@@ -194,17 +194,10 @@
     cap(store, KEEP_REMOVED, (v) => v.on);
   }
 
-  // 删的时间；以前的标记只记了哪天，按那天一早算（撤销、重记在同一天的话，算后来的）
-  const removedAt = (t) => (Number.isFinite(t.at) ? t.at : new Date(`${t.on}T00:00:00`).getTime());
-
-  // 删过的标记是不是这一条：内置的产检、待产包按只留编号和用户改的样子签的也认，说明文字换了说法、换了语言也对得上
-  const SLIM = { checkup: (x) => Baby.content.slimCheckup(x), bag: (x) => Baby.content.slimBagItem(x) };
-  const signedAs = (t, tag, x) => t.sig === sign(x) || (tag in SLIM && t.sig === sign(SLIM[tag](x)));
-
   // 删过的标记、改过的时间都按月（北京时间）放在云端的 changes-YYYY-MM.json 里，过期也按整月：
   // 半年前那天所在的月份以前的整月不要，一个月的文件要么整份留着、要么整份删掉
   /** 删过的标记算在哪个月 */
-  const removedMonth = (t) => (Number.isFinite(t.at) ? D.monthOf(t.at) : t.on.slice(0, 7));
+  const removedMonth = (t) => D.monthOf(t.at);
   const keptSince = (now) => D.monthOf(now - KEEP_DAYS * DAY);
 
   /** 读存储和备份时清理删过的标记：格式不对的、过期月份的不要 */
@@ -213,8 +206,8 @@
     if (!raw || typeof raw !== 'object') return out;
     const since = keptSince(now);
     for (const [k, v] of Object.entries(raw)) {
-      if (k.length <= 80 && v && D.isISODate(v.on) && /^[0-9a-f]{8}$/.test(v.sig) && removedMonth(v) >= since) {
-        out[k] = { on: v.on, sig: v.sig, ...(Number.isFinite(v.at) ? { at: v.at } : {}) };
+      if (k.length <= 80 && v && D.isISODate(v.on) && Number.isFinite(v.at) && /^[0-9a-f]{8}$/.test(v.sig) && removedMonth(v) >= since) {
+        out[k] = { on: v.on, at: v.at, sig: v.sig };
       }
     }
     return out;
@@ -298,7 +291,7 @@
 
   function union(a, b) {
     const out = { ...a };
-    for (const [k, v] of Object.entries(b)) if (!out[k] || removedAt(out[k]) < removedAt(v)) out[k] = v;
+    for (const [k, v] of Object.entries(b)) if (!out[k] || out[k].at < v.at) out[k] = v;
     return out;
   }
 
@@ -341,7 +334,7 @@
     const out = mine.filter((x) => {
       const id = `${tag}:${key(x)}`;
       const t = ctx.removed.other[id];
-      if (t && !otherKeys.has(key(x)) && signedAs(t, tag, x) && removedAt(t) > (ctx.edits.mine[id] || 0)) {
+      if (t && !otherKeys.has(key(x)) && t.sig === sign(x) && t.at > (ctx.edits.mine[id] || 0)) {
         n.dropped += 1;
         return false;
       }
@@ -356,7 +349,7 @@
         continue;
       }
       const t = ctx.removed.mine[id];
-      if (t && signedAs(t, tag, x) && removedAt(t) > (ctx.edits.other[id] || 0)) continue;
+      if (t && t.sig === sign(x) && t.at > (ctx.edits.other[id] || 0)) continue;
       at.set(k, out.length);
       out.push(x);
       n.added += 1;
