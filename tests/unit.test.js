@@ -2892,15 +2892,9 @@ test('云同步：流水按月放进 records-YYYY-MM.json，改过的时间、�
   eq(Object.keys(Sy.split(preg)), ['main.json'], '刚开始用、什么都没记只有一个文件');
   eq(Sy.join(Sy.split(preg)), preg);
   eq(Sy.join({ 'records-2026-10.json': '{}' }), null, '没有 main.json 拼不出来');
-  eq([Sy.formatOf(parts['main.json']), Sy.formatOf('{"profile":{}}')], [2, 1]);
-});
-
-test('云同步：以前整份写在一起的 main.json 照样读得出来，和新格式的文件放在一起也不重复', () => {
-  const s = withChanges();
-  const legacy = JSON.stringify({ app: 'honey-pot', ...Mg.shareable(s) });
-  eq(Sy.formatOf(legacy), 1);
-  eq(Sy.join({ 'main.json': legacy }), s, '流水、改过的时间、删过的标记都在里面');
-  eq(Sy.join({ ...Sy.split(s), 'main.json': legacy }), s, '按月的文件里也有：不重复');
+  eq([Sy.formatOf(parts['main.json']), Sy.formatOf('{"profile":{}}')], [2, 0], '没写格式版本的是 0');
+  const inline = JSON.stringify({ ...JSON.parse(parts['main.json']), journal: s.journal, edits: { 'x:1': Date.now() } });
+  eq(Sy.join({ ...parts, 'main.json': inline }), s, 'main.json 里多出来的流水、改过的时间不认：只从按月的文件里来，不重复');
 });
 
 test('云同步、本机存储都按北京时间分月：月底最后一分钟算这个月，下个月零点算下个月', () => {
@@ -2957,19 +2951,18 @@ test('云同步：只传变了的文件，某个月的记录全删了就删掉�
   ok(Sy.hash('a') !== Sy.hash('b') && Sy.hash('蜜罐') === Sy.hash('蜜罐'), '指纹');
 });
 
-test('云同步：main.json 里内置的产检、待产包带不带说明文字算同一份，只存编号的拼回来一样', () => {
+test('云同步：main.json 里内置的产检、待产包只存编号，拼回来一样', () => {
   const s = viaFile(fullState());
   const parts = Sy.split(s);
   const slimText = parts['main.json'];
   const fullText = JSON.stringify({ ...JSON.parse(slimText), checkups: s.checkups, bag: s.bag });
   ok(slimText.length < fullText.length - 2000, `main.json 里省掉了说明文字：${fullText.length} → ${slimText.length}`);
+  eq(Sy.join(parts), s, '只存编号的拼回来，说明文字照样有');
   eq(Sy.join({ ...parts, 'main.json': fullText }), s, '带说明文字的写法拼回来也一样');
-  eq(Sy.changes(parts, { 'main.json': { sha: 'x', hash: Sy.fingerprint('main.json', fullText) } }).upload.includes('main.json'), false, '云端是带说明文字的写法、内容一样：不传');
-  const edited = JSON.parse(slimText);
-  edited.checkups.find((c) => c.id === 'nt').title = '改过的名字';
-  ok(Sy.fingerprint('main.json', JSON.stringify(edited)) !== Sy.fingerprint('main.json', slimText), '用户改过的算变了');
-  edited.checkups.find((c) => c.id === 'nt').title = 'NT 检查';
-  eq(Sy.fingerprint('main.json', JSON.stringify(edited)), Sy.fingerprint('main.json', slimText), '改回和内置一样的算没改');
+  s.checkups.find((c) => c.id === 'nt').title = '改过的名字';
+  ok(Sy.fingerprint('main.json', Sy.split(s)['main.json']) !== Sy.fingerprint('main.json', slimText), '用户改过的算变了');
+  s.checkups.find((c) => c.id === 'nt').title = 'NT 检查';
+  eq(Sy.fingerprint('main.json', Sy.split(s)['main.json']), Sy.fingerprint('main.json', slimText), '改回和内置一样的算没改');
 });
 
 // 同步的总表（merge.js 的 SCHEMA）：一个字段一行，[路径, 怎么办]

@@ -11,10 +11,7 @@
   const hex = (buf) => [...new Uint8Array(buf)].map((x) => x.toString(16).padStart(2, '0')).join('');
   /** n 个随机字节写成十六进制：设备编号、标签页编号、同步的批次号 */
   const randomHex = (n) => hex(crypto.getRandomValues(new Uint8Array(n)));
-  // 云端换成按月分文件的格式（core/sync.js）以后，设置换了个键存：旧版的页面找不到设置就不再同步，
-  // 不会把整份写在一起的旧 main.json 推上去盖掉新格式的
   const KEY = `${S.APP}:cloud:v2`;
-  const OLD_KEY = `${S.KEY}:cloud`;
   const API = 'https://api.github.com';
   const FOLDER = 'honey-pot';
   // 新建 Token 的页面可以用网址先填好：名字、有效期 1 年、Contents 读写（write 包括 read），只剩选仓库
@@ -36,25 +33,6 @@
   // { repo: 'owner/name', branch, folder, token, salt, iter, key, gen 这份设置的编号,
   //   head 上次同步到的提交, files: { 文件名: { sha, hash } }, last 上次同步成功的时间,
   //   merged、pushed 上次从云端合进来了什么、传上去了什么（见 syncOnce） }
-  /**
-   * 旧版存的设置搬到新的键：仓库、Token、钥匙照旧，同步到哪了不要。这样更新后第一次同步把云端的全部下载下来、
-   * 合并，再按新格式把所有文件重传一遍。旧键删掉，这台设备上还开着的旧版页面看到设置没了就停下
-   */
-  function moveOldConfig() {
-    try {
-      const old = JSON.parse(localStorage.getItem(OLD_KEY));
-      if (old && old.repo && old.token && old.key && old.branch && !localStorage.getItem(KEY)) {
-        const { head, files, gen, ...rest } = old;
-        localStorage.setItem(KEY, JSON.stringify({ ...rest, gen: randomHex(6), head: null, files: {} }));
-      }
-      localStorage.removeItem(OLD_KEY);
-    } catch (e) {
-      // 存储用不了就当没设置过
-    }
-  }
-
-  moveOldConfig();
-
   function loadConfig() {
     try {
       const c = JSON.parse(localStorage.getItem(KEY));
@@ -283,16 +261,15 @@
   }
   const aesKey = (c) => crypto.subtle.importKey('raw', fromB64(c.key), 'AES-GCM', false, ['encrypt', 'decrypt']);
 
-  // 信封的版本。2 是按月分文件的格式：附加认证数据里带上版本，旧版（只认 1、只拿文件名作附加认证数据）解不开，
-  // 停在拉取这一步，GitHub 又只接受快进，旧版就推不上去。1 只在更新后第一次同步时读旧的 main.json 用
+  // 信封的版本，写进附加认证数据：以后换了格式，旧版解不开新文件，停在拉取这一步，GitHub 又只接受快进，旧版就推不上去
   const ENVELOPE = 2;
-  const aad = (name, v) => bytes(v === 1 ? name : `${S.APP}:v${v}:${name}`);
+  const aad = (name) => bytes(`${S.APP}:v${ENVELOPE}:${name}`);
 
   /** 明文 → 加密信封（JSON 文字）；文件名作附加认证数据，换个文件名就解不开 */
   async function seal(c, name, plain) {
     const iv = crypto.getRandomValues(new Uint8Array(12));
     const body = canZip ? await pipe(bytes(plain), new CompressionStream('gzip')) : bytes(plain);
-    const data = await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: aad(name, ENVELOPE) }, await aesKey(c), body);
+    const data = await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: aad(name) }, await aesKey(c), body);
     return JSON.stringify({
       app: S.APP,
       v: ENVELOPE,
@@ -329,16 +306,15 @@
   };
   const NEWER = '云端的数据是新版本的蜜罐存的，先把这台的蜜罐更新到最新（设置 → 刷新页面）再同步';
 
-  /** 解开信封：{ text 明文, v 信封的版本 } */
+  /** 解开信封，返回明文 */
   async function unseal(c, name, raw) {
     const env = envelopeOf(raw);
     if (Number(env.v) > ENVELOPE) throw new CloudError(NEWER, 'newer');
-    // 旧格式只有 main.json 一个文件
-    if (env.v !== ENVELOPE && !(env.v === 1 && name === Sy.MAIN)) throw new CloudError(BROKEN, 'format');
+    if (env.v !== ENVELOPE) throw new CloudError(BROKEN, 'format');
     if (env.kdf.salt !== c.salt || env.kdf.iter !== c.iter) throw new CloudError('云端的数据换过密码，到「设置 → 云同步」重新填一次密码', 'key');
     let body;
     try {
-      body = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: fromB64(env.iv), additionalData: aad(name, env.v) }, await aesKey(c), fromB64(env.data)));
+      body = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: fromB64(env.iv), additionalData: aad(name) }, await aesKey(c), fromB64(env.data)));
     } catch (e) {
       throw new CloudError('密码不对，解不开云端的数据', 'key');
     }
@@ -346,7 +322,7 @@
       if (!canZip) throw new CloudError('这个浏览器太旧了，打不开云端压缩过的数据', 'format');
       body = await pipe(body, new DecompressionStream('gzip'));
     }
-    return { text: text(body), v: env.v };
+    return text(body);
   }
 
   /** git 给文件内容算的编号，上传后不用再问 GitHub 就知道 */
@@ -429,19 +405,20 @@
         texts[f.name] = local[f.name];
         return;
       }
-      let opened;
+      let plain;
       try {
-        opened = await unseal(c, f.name, await blobText(c, f.sha));
+        plain = await unseal(c, f.name, await blobText(c, f.sha));
       } catch (e) {
         throw new CloudError(`${f.name}：${e.message}`, e.code);
       }
-      if (!readable(opened.text)) throw new CloudError(`${f.name}：${BROKEN}`, 'format');
+      if (!readable(plain)) throw new CloudError(`${f.name}：${BROKEN}`, 'format');
       fetched += 1;
-      texts[f.name] = opened.text;
-      // 旧格式的文件不记指纹：这次一定按新格式重传
-      files[f.name] = { sha: f.sha, hash: opened.v === ENVELOPE ? Sy.fingerprint(f.name, opened.text) : null };
+      texts[f.name] = plain;
+      files[f.name] = { sha: f.sha, hash: Sy.fingerprint(f.name, plain) };
     });
-    if (texts[Sy.MAIN] && Sy.formatOf(texts[Sy.MAIN]) > Sy.FORMAT) throw new CloudError(NEWER, 'newer');
+    const format = texts[Sy.MAIN] ? Sy.formatOf(texts[Sy.MAIN]) : Sy.FORMAT;
+    if (format > Sy.FORMAT) throw new CloudError(NEWER, 'newer');
+    if (format < Sy.FORMAT) throw new CloudError(`${Sy.MAIN}：${BROKEN}`, 'format');
     let result = null;
     if (fetched) {
       const remote = Sy.join(texts);

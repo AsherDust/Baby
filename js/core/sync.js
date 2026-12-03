@@ -59,24 +59,20 @@
   }
 
   /**
-   * 判断要不要重新传用的指纹，只看内容：
-   * - 字段的顺序、空着的字段不算（刚记下的和读出来整理过的，字不一样内容一样）
-   * - main.json 里每台设备自己的东西不算（哪些是共用的见 core/merge.js）
-   * - main.json 里内置的产检、待产包带不带说明文字不算（新旧版本写法不一样）
-   * 不然拉完云端以后总觉得「变了」，又传一次
+   * 判断要不要重新传用的指纹，只看内容：字段的顺序、空着的字段不算（刚记下的和读出来整理过的，字不一样内容一样），
+   * 不然拉完云端以后总觉得「变了」，又传一次。文件都是 split 写的，每台设备自己的东西、内置产检的说明文字本来就不在里面
    */
   function fingerprint(name, text) {
-    const raw = JSON.parse(text);
-    return hash(JSON.stringify(Baby.merge.canon(name === MAIN ? Baby.merge.shareable(Baby.model.slim(raw)) : raw)));
+    return hash(JSON.stringify(Baby.merge.canon(JSON.parse(text))));
   }
 
-  /** main.json 是哪一版的格式：这一版的写着 2，以前的什么都没写 */
+  /** main.json 是哪一版的格式；没写的是 0（不是蜜罐存的，或者坏了） */
   function formatOf(text) {
     const raw = JSON.parse(text);
-    return raw && Number.isInteger(raw.format) ? raw.format : 1;
+    return raw && Number.isInteger(raw.format) ? raw.format : 0;
   }
 
-  /** 新手机从云端恢复：每台设备自己的东西用这台的初始值（和新建记录时一样），只带共用的那几项（以前传上去的文件里可能还有别的） */
+  /** 新手机从云端恢复：每台设备自己的东西用这台的初始值（和新建记录时一样），只带共用的那几项 */
   function forThisDevice(remote, today) {
     return Baby.model.normalize(Baby.merge.withDevice(remote, Baby.model.createState(remote.profile, today)));
   }
@@ -128,23 +124,20 @@
     return parts;
   }
 
-  /**
-   * 拼回一份记录（校验过的）；没有 main.json 就是 null。
-   * 以前的 main.json 是整份记录写在一起的，里面的流水、改过的时间、删过的标记照样读进来（换新格式后第一次同步用一次）
-   */
+  /** 拼回一份记录（校验过的）；没有 main.json 就是 null。流水、改过的时间、删过的标记只从按月的文件里来 */
   function join(parts) {
     if (!parts[MAIN]) return null;
     const raw = JSON.parse(parts[MAIN]);
     if (!isMap(raw)) return null;
     for (const kind of DAILY) {
       const into = holderOf(raw, kind);
-      if (isMap(into) && !Array.isArray(into[kind.field])) into[kind.field] = [];
+      if (isMap(into)) into[kind.field] = [];
     }
     for (const [, of] of SIDES) {
       const into = of(raw);
       if (!isMap(into)) continue;
-      if (!isMap(into.edits)) into.edits = {};
-      if (!isMap(into.removed)) into.removed = {};
+      into.edits = {};
+      into.removed = {};
     }
     for (const name of Object.keys(parts).sort()) {
       if (RECORDS.test(name)) {

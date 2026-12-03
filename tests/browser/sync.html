@@ -8,8 +8,6 @@
 localStorage.clear();
 const TODAY = '2026-10-12';
 const CLOUD = 'honey-pot:cloud:v2';
-// 旧版存云同步设置的键（云端还是整份写在一起的 main.json 的时候）
-const OLD_CLOUD = `${KEY}:cloud`;
 const PENDING = `${Baby.storage.KEY2}:pending`;
 const TOKEN = 'github_pat_good';
 const PASSWORD = '蜜罐honey2026!';
@@ -555,23 +553,23 @@ const sinceCalls = () => {
     log(res.ok, '文件换回来以后同步照常');
 
     // ---- 以后的版本：内置的产检、待产包只存编号，不带说明文字 ----
-    // 照 cloud.js 的格式加密，当成别的手机传上去的；v: 1 是旧版的格式（附加认证数据只是文件名）
+    // 照 cloud.js 的格式加密，当成别的手机传上去的；v 是信封的版本
     const sealAs = async (name, plain, { zip = true, v = 2, c = cloud() } = {}) => {
       const bin64 = (b) => { let s = ''; b.forEach((x) => { s += String.fromCharCode(x); }); return btoa(s); };
       // 老的 iPhone 没有 CompressionStream：传上去的是没压缩的（zip: null）
       const zipped = zip ? new Uint8Array(await new Response(new Blob([enc.encode(plain)]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer()) : enc.encode(plain);
       const key = await crypto.subtle.importKey('raw', Uint8Array.from(atob(c.key), (ch) => ch.charCodeAt(0)), 'AES-GCM', false, ['encrypt']);
       const iv = crypto.getRandomValues(new Uint8Array(12));
-      const aad = enc.encode(v === 1 ? name : `honey-pot:v${v}:${name}`);
+      const aad = enc.encode(`honey-pot:v${v}:${name}`);
       const data = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: aad }, key, zipped));
       return JSON.stringify({ app: 'honey-pot', v, kdf: { name: 'PBKDF2', hash: 'SHA-256', iter: c.iter, salt: c.salt }, cipher: 'AES-GCM', iv: bin64(iv), zip: zip ? 'gzip' : null, data: bin64(data) });
     };
-    // 解开云端的一个文件看看里面是什么；v: 1 是旧版解的办法
+    // 解开云端的一个文件看看里面是什么
     const openAs = async (name, { v = 2, c = cloud() } = {}) => {
       const env = JSON.parse(remote(name));
       const unbin = (s) => Uint8Array.from(atob(s), (ch) => ch.charCodeAt(0));
       const key = await crypto.subtle.importKey('raw', unbin(c.key), 'AES-GCM', false, ['decrypt']);
-      const aad = enc.encode(v === 1 ? name : `honey-pot:v${v}:${name}`);
+      const aad = enc.encode(`honey-pot:v${v}:${name}`);
       const body = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unbin(env.iv), additionalData: aad }, key, unbin(env.data)));
       const plain = env.zip ? new Uint8Array(await new Response(new Blob([body]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()) : body;
       return new TextDecoder().decode(plain);
@@ -900,29 +898,29 @@ const sinceCalls = () => {
     d.querySelector('[data-action="clear-all"]').click();
     log(!cloud() && !state() && names().includes('honey-pot/main.json'), '清空全部数据：这台手机的云同步也断开，云端的不删');
 
-    // ---- 从旧版更新过来：云端只有旧版传的整份 main.json ----
+    // ---- 新的仓库：一台手机连上，全部按现在的格式传上去 ----
     repo = await fakeGitHub();
     const bin = (n) => btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(n))));
-    const oldConfig = { repo: 'AsherDust/BabySync', branch: 'main', folder: 'honey-pot', token: TOKEN, key: bin(32), salt: bin(16), iter: 1000, gen: 'old-gen', files: {}, head: null, last: Date.now() - 3600e3 };
-    const oldPhone = Baby.model.normalize(seedScene('main'));
-    Baby.journal.add(oldPhone, { mood: 'happy', text: '旧版记的', date: TODAY }, TODAY, Date.now());
-    await repo.commitOther('honey-pot/main.json', await sealAs('main.json', JSON.stringify({ app: 'honey-pot', ...Baby.merge.shareable(oldPhone) }), { v: 1, c: oldConfig }));
-    // 旧版存着的同步进度：已经同步到云端现在这个提交了，不清掉的话新版以为没什么要拉的
-    oldConfig.head = repo.head();
-    oldConfig.files = { 'main.json': { sha: repo.files()['honey-pot/main.json'], hash: 'old' } };
+    const fresh = { repo: 'AsherDust/BabySync', branch: 'main', folder: 'honey-pot', token: TOKEN, key: bin(32), salt: bin(16), iter: 1000, gen: 'fresh-gen', files: {}, head: null, last: 0 };
     calls = sinceCalls();
-    await open('main', { [OLD_CLOUD]: JSON.stringify(oldConfig) });
+    await open('main', { [CLOUD]: JSON.stringify(fresh) });
     await until(() => cloud() && cloud().head === repo.head() && status() === 'idle' && calls().some((c) => c.method === 'PATCH'));
-    log(!localStorage.getItem(OLD_CLOUD) && cloud() && cloud().gen !== 'old-gen' && cloud().key === oldConfig.key,
-      '旧版的设置搬到新的键，旧键删掉：这台设备上还开着的旧版页面找不到设置，不再同步');
-    log(state().journal.some((e) => e.text === '旧版记的'), '更新后第一次同步：不管旧的同步进度，云端旧版的整份记录下载下来合进来');
-    const pushedTrees = calls().filter((c) => c.path === '/git/trees');
     const ourFiles = names().filter((n) => n.startsWith('honey-pot/'));
-    log(pushedTrees.length === 1 && calls().filter((c) => c.method === 'PATCH').length === 1 && ourFiles.length > 2 && ourFiles.every((n) => JSON.parse(repo.blobs.get(repo.files()[n])).v === 2),
-      '按新格式把所有文件一次传上去，每个都是新的信封', ourFiles.join());
+    log(calls().filter((c) => c.method === 'PATCH').length === 1 && ourFiles.length > 2 && ourFiles.every((n) => JSON.parse(repo.blobs.get(repo.files()[n])).v === 2),
+      '第一次同步：所有文件一次传上去，每个都是 v2 的信封', ourFiles.join());
     const newMain = JSON.parse(await openAs('main.json'));
-    log(newMain.format === 2 && !('journal' in newMain) && /旧版记的/.test(await openAs('records-2026-10.json')), 'main.json 是新格式，流水在按月的文件里');
-    log(!await openAs('main.json', { v: 1 }).then(() => true, () => false), '旧版的解法（只拿文件名作附加认证数据）解不开新的文件：旧版停在拉取，推不上去');
+    log(newMain.format === 2 && !('journal' in newMain), 'main.json 写着格式版本，流水在按月的文件里');
+
+    // ---- main.json 没写格式版本：不是蜜罐存的，或者坏了 ----
+    const { format: _, ...noFormat } = newMain;
+    await repo.commitOther('honey-pot/main.json', await sealAs('main.json', JSON.stringify(noFormat)));
+    calls = sinceCalls();
+    res = await sync();
+    log(res.error?.code === 'format' && said(res) === 'main.json：云端的文件不是蜜罐存的，或者坏了' && !calls().some((c) => c.method === 'PATCH'), 'main.json 没写格式版本：说坏了，不往上传', said(res));
+    // 信封是 v1（附加认证数据只有文件名）的：不认
+    await repo.commitOther('honey-pot/main.json', await sealAs('main.json', JSON.stringify(newMain), { v: 1 }));
+    res = await sync();
+    log(res.error?.code === 'format' && /云端的文件不是蜜罐存的，或者坏了/.test(said(res)), '信封是 v1 的：不认', said(res));
 
     // ---- 云端是以后的版本存的：停下，提示先更新，不往上传 ----
     const future = { ...newMain, format: 3 };
