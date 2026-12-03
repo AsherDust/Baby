@@ -166,7 +166,7 @@
       } else {
         Bb.updateBirth(kid(), f);
       }
-      if (f.name) app.state.profile.nickname = f.name.trim().slice(0, 12);
+      app.state.profile.nickname = f.name.trim().slice(0, 12);
       persist();
       if (first) ui.babyDay = 0;
       closeDialog(sheetDialog, first && location.hash && location.hash !== '#/' ? '#/' : '');

@@ -5,7 +5,7 @@
   const { putBack } = globalThis.Baby.util;
   const {
     settingsDialog, checkupDialog, medDialog, sheetDialog, notifyPermission, JOURNAL_SHOWN, ui, render, go, closeDialog,
-    openGlucoseSheet, openUltrasoundSheet, openJournalSheet, openMoodDaySheet, openSettings, openCheckupDialog, openMedDialog, formError, submitButton,
+    openGlucoseSheet, openUltrasoundSheet, openJournalSheet, openMoodDaySheet, openSettings, openProfileSheet, openCheckupDialog, openMedDialog, formError, submitButton,
     toast, oops, say, cheer, persist, downloadCalendar, readProfile, saveWeight, saveGlucose,
     checkNotifications, storyActions, recipeActions, babyForms, babyActions, babyCareForms, babyCareActions, noiseActions, cloudForms, cloudActions, backupActions, startPelvic, stopPelvic
   } = app;
@@ -53,13 +53,13 @@
       toast(say('saved'));
     },
 
-    settings(form) {
+    profile(form) {
       const { profile, error } = readProfile(form);
       if (error) return formError(form, error);
       const dueChanged = profile.dueDate !== app.state.profile.dueDate;
       app.state.profile = profile;
       persist();
-      closeDialog(settingsDialog);
+      closeDialog(sheetDialog);
       render();
       toast(dueChanged ? '预产期更新了，建议日期也跟着调整好了' : say('saved'));
     },
@@ -187,6 +187,11 @@
     ...backupActions,
 
     'open-settings': openSettings,
+
+    'open-profile'() {
+      if (settingsDialog.open) closeDialog(settingsDialog);
+      openProfileSheet();
+    },
 
     'reload-app'() {
       location.reload();

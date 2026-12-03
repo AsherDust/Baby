@@ -354,7 +354,7 @@
       <section class="settings-data">
         <h3>宝宝</h3>
         <p class="hint">${b
-          ? `${esc(b.name || '宝宝')} · ${(B.SEXES.find((x) => x.id === b.sex) || B.SEXES[1]).name} · ${D.formatDate(b.birthDate, { year: true })}出生，${B.ageText(B.ageOf(b.birthDate, ui.today))}。`
+          ? `${esc(b.name || '宝宝')} · ${(B.SEXES.find((x) => x.id === b.sex) || B.SEXES[1]).name} · <span class="hint-ink">${D.formatDate(b.birthDate, { year: true })}</span>出生，${B.ageText(B.ageOf(b.birthDate, ui.today))}。`
           : '宝宝出生后记下来，就能开始记喂奶、睡觉、换尿布；底部的「产检」会换成「宝宝」，产检记录收进「记录」里。'}</p>
         <div class="btn-row">
           <button type="button" class="btn ${b ? 'btn-ghost ' : ''}btn-sm" data-action="baby-birth-open">${b ? '改宝宝信息' : '宝宝出生了'}</button>
@@ -362,18 +362,48 @@
       </section>`;
   }
 
-  function openSettings() {
-    settingsDialog.innerHTML = `
-      <form class="dialog-body" data-form="settings" novalidate>
-        ${dialogHead('设置')}
-        ${profileFields(app.state.profile)}
+  /** 设置里只给看孕期资料，改要点「修改」另开面板，免得打开设置时误改 */
+  function viewProfileSettings() {
+    const p = app.state.profile;
+    const born = Boolean(app.state.baby);
+    const none = (text) => `<span class="facts-none">${text}</span>`;
+    const pre = `${p.preWeight != null ? `${M.formatKg(p.preWeight)} kg` : none('-- kg')} <span class="facts-sep">/</span> ${p.height != null ? `${p.height} cm` : none('-- cm')}`;
+    const rows = [[['预产期', D.formatDate(p.dueDate, { year: true })], ['孕前体格', pre]]];
+    if (!born) rows.push([['宝宝小名', p.nickname ? esc(p.nickname) : none('还没起')]]);
+    return `
+      <section class="settings-data settings-profile">
+        <h3>孕期信息</h3>
+        <dl class="facts">
+          ${rows.map((pairs) => `<div>${pairs.map(([k, v]) => `<dt>${k}：</dt><dd>${v}</dd>`).join('')}</div>`).join('')}
+        </dl>
+        <div class="btn-row">
+          <button type="button" class="btn btn-ghost btn-sm" data-action="open-profile">修改</button>
+        </div>
+      </section>`;
+  }
+
+  function openProfileSheet() {
+    const born = Boolean(app.state.baby);
+    sheetDialog.innerHTML = `
+      <form class="dialog-body" data-form="profile" novalidate>
+        ${dialogHead('孕期信息', born ? '' : '改了预产期，产检的建议日期会跟着重新排')}
+        ${profileFields(app.state.profile, { nickname: !born })}
         <p class="form-error" hidden></p>
         <div class="dialog-actions">
           <span class="spacer"></span>
           <button type="button" class="btn btn-ghost" data-action="close-dialog">取消</button>
           <button class="btn">保存</button>
         </div>
-        ${viewBabySettings()}
+      </form>`;
+    showDialog(sheetDialog);
+  }
+
+  function openSettings() {
+    const born = Boolean(app.state.baby);
+    settingsDialog.innerHTML = `
+      <div class="dialog-body">
+        ${dialogHead('设置')}
+        ${born ? viewBabySettings() + viewProfileSettings() : viewProfileSettings() + viewBabySettings()}
         ${app.viewCloudSettings()}
         <section class="settings-data">
           <h3>数据</h3>
@@ -393,7 +423,7 @@
             <button type="button" class="btn ${ui.updateReady ? '' : 'btn-ghost '}btn-sm" data-action="reload-app">刷新页面</button>
           </div>
         </section>
-      </form>`;
+      </div>`;
     showDialog(settingsDialog);
     showStorageState();
   }
@@ -535,7 +565,7 @@
   }
 
   Object.assign(app, {
-    showDialog, dialogHead, onDialogClose, closeDialog, openGlucoseSheet, openUltrasoundSheet, openJournalSheet, openMoodDaySheet, fillFromReport, openSettings,
+    showDialog, dialogHead, onDialogClose, closeDialog, openGlucoseSheet, openUltrasoundSheet, openJournalSheet, openMoodDaySheet, fillFromReport, openSettings, openProfileSheet,
     openCheckupDialog, openMedDialog, openSyncSheet, syncRows, pushedText, formError, submitButton
   });
 })();

@@ -216,7 +216,8 @@
     const heightRaw = String(f.get('height') || '').trim();
     const height = heightRaw ? M.parseHeight(heightRaw) : null;
     if (heightRaw && height == null) return { error: '身高填厘米数就好，例如 160' };
-    return { profile: { dueDate, preWeight, height, nickname: String(f.get('nickname') || '').trim().slice(0, 12) } };
+    const nickname = form.elements.nickname ? String(f.get('nickname') || '').trim().slice(0, 12) : app.state.profile.nickname;
+    return { profile: { dueDate, preWeight, height, nickname } };
   }
 
   function saveWeight(date, raw, inputsToClear) {

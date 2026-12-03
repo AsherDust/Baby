@@ -9,7 +9,7 @@
     if (app.state.baby) return '';
     const plan = M.gainPlan(app.state.profile);
     if (!plan) {
-      return `<p class="gain-missing">在设置里填上孕前体重和身高，就能看到孕期该长多少、现在长得怎么样。<button type="button" class="link" data-action="open-settings">去填</button></p>`;
+      return `<p class="gain-missing">填上孕前体重和身高，就能看到孕期该长多少、现在长得怎么样。<button type="button" class="link" data-action="open-profile">去填</button></p>`;
     }
     if (!plan.applies) return '<p class="gain-missing">身高不到 140 厘米或孕前体重超过 125 千克时，国家的推荐值不适用，孕期长多少听医生的。</p>';
     const st = M.gainStatus(app.state, today);

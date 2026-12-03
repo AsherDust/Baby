@@ -154,23 +154,32 @@ iframe.onload = async () => {
     $('[data-action="open-settings"]').click();
     const sd = d.getElementById('settings-dialog');
     log(sd.open, '打开设置');
-    let sf = sd.querySelector('form');
+    log(!sd.querySelector('input') && /2027年1月29日/.test(sd.querySelector('.settings-profile').textContent)
+      && /160 cm/.test(sd.querySelector('.settings-profile').textContent), '设置里孕期信息只给看，不是输入框', sd.querySelector('.settings-profile').textContent.replace(/\s+/g, ' '));
+    sd.querySelector('[data-action="open-profile"]').click();
+    const pd = d.getElementById('sheet-dialog');
+    log(!sd.open && pd.open, '点「修改」另开面板改孕期信息');
+    let sf = pd.querySelector('form[data-form="profile"]');
     sf.elements.dueDate.value = '2030-01-01';
     sf.requestSubmit();
-    log(sd.open && !sf.querySelector('.form-error').hidden, '设置里校验预产期');
+    log(pd.open && !sf.querySelector('.form-error').hidden, '设置里校验预产期');
     sf.elements.dueDate.value = '2027-02-05';
     const pre = sf.elements.preWeight.value;
     sf.elements.preWeight.value = '五十二';
     sf.requestSubmit();
-    log(sd.open && /孕前体重填个数字就好/.test(sf.querySelector('.form-error').textContent), '孕前体重填了字会提示');
+    log(pd.open && /孕前体重填个数字就好/.test(sf.querySelector('.form-error').textContent), '孕前体重填了字会提示');
     sf.elements.preWeight.value = pre;
     sf.elements.height.value = '一米六';
     sf.requestSubmit();
-    log(sd.open && /身高/.test(sf.querySelector('.form-error').textContent), '身高填错了会提示');
+    log(pd.open && /身高/.test(sf.querySelector('.form-error').textContent), '身高填错了会提示');
     sf.elements.height.value = '1.6';
     sf.requestSubmit();
-    log(!sd.open && state().profile.dueDate === '2027-02-05' && /^\s*23/.test($('.week-big').textContent), '改预产期后孕周跟着变', $('.week-big').textContent);
+    log(!pd.open && state().profile.dueDate === '2027-02-05' && /^\s*23/.test($('.week-big').textContent), '改预产期后孕周跟着变', $('.week-big').textContent);
     log(state().profile.nickname === '豆<img src=x>' && state().profile.preWeight === 52 && state().profile.height === 160, '设置保存时保留小名、孕前体重和身高（1.6 米记成 160 厘米）');
+    $('.due-line [data-action="open-profile"]').click();
+    log(pd.open && pd.querySelector('form[data-form="profile"]').elements.dueDate.value === '2027-02-05', '首页预产期旁的「修改」直接打开孕期信息');
+    pd.querySelector('[data-action="close-dialog"]').click();
+    await wait(0);
 
     $('[data-action="open-settings"]').click();
     sd.querySelector('[data-action="export-backup"]').click();

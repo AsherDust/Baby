@@ -30,6 +30,13 @@ dialog::backdrop { background: var(--backdrop); backdrop-filter: blur(2px); }
 .spacer { flex: 1; }
 .settings-data { margin-top: 8px; padding-top: 18px; border-top: 1px dashed var(--line-strong); }
 .settings-data h3 { margin: 0 0 4px; font-size: 14px; }
+.dialog-head + .settings-data { margin-top: 0; padding-top: 0; border-top: 0; }
+.settings-data .hint-ink { color: var(--ink); }
+.facts { display: grid; gap: 2px; margin: 4px 0 8px; font-size: 12.5px; }
+.facts > div { display: flex; flex-wrap: wrap; }
+.facts dd + dt { margin-left: 2em; }
+.facts dt, .facts-sep, .facts-none { color: var(--ink-3); }
+.facts dd { margin: 0; }
 .btn-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .cloud-state { color: var(--ink-2); }
 .cloud-state-error { color: var(--red); }

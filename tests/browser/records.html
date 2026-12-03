@@ -354,6 +354,18 @@ iframe.onload = async () => {
     const weights = ap.state.weights;
     const realToday = ap.ui.today;
     await nav('#/records/weight');
+    Object.assign(ap.state.profile, { height: 160, preWeight: null });
+    ap.render();
+    $('.gain-missing [data-action="open-profile"]').click();
+    const profileSheet = d.getElementById('sheet-dialog');
+    log(profileSheet.open && profileSheet.querySelector('form[data-form="profile"]'), '体重页「去填」直接打开孕期信息');
+    profileSheet.querySelector('[data-action="close-dialog"]').click();
+    await wait(0);
+    $('[data-action="open-settings"]').click();
+    const facts = text('#settings-dialog .settings-profile .facts');
+    log(/孕前体格：-- kg \/ 160 cm/.test(facts), '只填了身高：设置里体重写 --', facts);
+    d.querySelector('#settings-dialog [data-action="close-dialog"]').click();
+    await wait(0);
     Object.assign(ap.state.profile, { height: 135, preWeight: 60 });
     ap.render();
     log(/国家的推荐值不适用/.test(text('.gain-missing')), '身高不到 140 厘米：说明推荐值不适用，听医生的', text('.gain-missing'));

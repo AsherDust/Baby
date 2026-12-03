@@ -249,7 +249,8 @@
       </main>`;
   }
 
-  function profileFields(p) {
+  /** nickname: false 时不带小名（宝宝出生后名字在「宝宝信息」里改） */
+  function profileFields(p, { nickname = true } = {}) {
     return `
       <label class="field">
         <span>预产期</span>
@@ -273,11 +274,11 @@
           <input name="height" inputmode="decimal" autocomplete="off" placeholder="例如 160" value="${p.height != null ? p.height : ''}">
         </label>
       </div>
-      <p class="hint">填上孕前体重和身高，体重曲线上会画出孕期该长多少。</p>
-      <label class="field">
+      <p class="hint hint-accent">☆ 填上孕前体重和身高，体重曲线上会画出孕期该长多少。</p>
+      ${nickname ? `<label class="field">
         <span>宝宝小名 <small>可选</small></span>
         <input name="nickname" maxlength="12" autocomplete="off" placeholder="例如 豆豆" value="${esc(p.nickname || '')}">
-      </label>`;
+      </label>` : ''}`;
   }
 
   function drawCharts() {

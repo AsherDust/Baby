@@ -82,7 +82,7 @@
           </div>
           <div class="journey-labels">${segments.map(([s, e, name]) => `<span style="flex:${e - s}">${name}</span>`).join('')}</div>
         </div>
-        <p class="due-line">预产期 <b>${D.formatDate(due, { year: true, weekday: true })}</b><button type="button" class="link" data-action="open-settings">修改</button></p>
+        <p class="due-line">预产期 <b>${D.formatDate(due, { year: true, weekday: true })}</b><button type="button" class="link" data-action="open-profile">修改</button></p>
       </article>`;
   }
 

@@ -419,6 +419,16 @@ const click = async (sel) => { const el = $(sel); if (!el) throw new Error(`找�
     log(w.Baby.app.state.baby.name === '小米' && w.Baby.app.state.baby.logs.length >= 7, '刷新后都还在');
     await click('[data-action="open-settings"]');
     log(/小米 · 女宝/.test(text(d.getElementById('settings-dialog'))), '设置里有宝宝信息');
+    const sections = $$('#settings-dialog .settings-data');
+    log(sections[0].querySelector('[data-action="baby-birth-open"]') && sections[1].classList.contains('settings-profile')
+      && !/小名/.test(text(sections[1])), '出生后：宝宝在前，孕期信息在后，不再显示小名', text(sections[1]));
+    await click('#settings-dialog [data-action="open-profile"]');
+    const profileForm = d.querySelector('#sheet-dialog form[data-form="profile"]');
+    log(profileForm && !profileForm.elements.nickname, '出生后改孕期信息：没有小名框');
+    profileForm.requestSubmit();
+    await wait(20);
+    log(state().profile.nickname === '小米' && !d.getElementById('sheet-dialog').open, '出生后改孕期信息：小名留着');
+    await click('[data-action="open-settings"]');
     await click('#settings-dialog [data-action="baby-birth-open"]');
     await wait(60);
     w.confirm = () => false;
@@ -431,6 +441,13 @@ const click = async (sel) => { const el = $(sel); if (!el) throw new Error(`找�
     log(['#/', ''].includes(w.location.hash), '清除后回到首页（关面板时的后退不会把跳转顶掉）', w.location.hash);
     await click('#toast [data-action="undo"]');
     log(state().baby && state().baby.name === '小米', '清除也能撤销');
+    await click('[data-action="open-settings"]');
+    await click('#settings-dialog [data-action="baby-birth-open"]');
+    const birthForm = d.querySelector('#sheet-dialog form[data-form="baby-birth"]');
+    birthForm.elements.name.value = '';
+    birthForm.requestSubmit();
+    await wait(20);
+    log(state().baby.name === '' && state().profile.nickname === '', '宝宝信息里清掉名字：孕期的小名也一起清掉');
 
     // ---- 7 个月：辅食 ----
     fakeNow = new Date(2026, 9, 12, 19, 0).getTime();
