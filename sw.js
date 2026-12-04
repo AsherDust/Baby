@@ -118,23 +118,27 @@ async function settled() {
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return;
-  let stale = null;
+  let compareCache = false;
+  let cacheRead;
+  const readCache = () => {
+    // 交给页面之前先复制一份留着比较：页面读过的 Response 不能再 clone
+    if (!cacheRead) cacheRead = cached(req).then((hit) => hit && { hit, stale: hit.clone() });
+    return cacheRead;
+  };
   pending += 1;
   const network = fresh(req).then(async (res) => {
     if (res.ok) {
       const copy = res.clone();
-      if (stale && (await stale.text()) !== (await res.clone().text())) behind = true;
+      if (compareCache) {
+        const read = await readCache();
+        if (read && (await read.stale.text()) !== (await res.clone().text())) behind = true;
+      }
       await caches.open(CACHE).then((c) => c.put(req, copy)).catch(() => {});
     }
     return res;
   });
   // 先用了缓存时，网络晚到的新版照样存起来，下次打开就是新的
   e.waitUntil(network.catch(() => {}).finally(settled));
-  const fromCacheCopy = async () => {
-    const hit = await cached(req);
-    if (hit) stale = hit.clone();
-    return hit;
-  };
   e.respondWith((async () => {
     if (req.mode === 'navigate') {
       const slow = new Promise((resolve) => setTimeout(resolve, SLOW_MS, 'slow'));
@@ -144,14 +148,16 @@ self.addEventListener('fetch', (e) => {
       } catch (err) {
         // 没网：下面用缓存
       }
-      const hit = await fromCacheCopy();
-      if (!hit) return network;
+      compareCache = true;
+      const read = await readCache();
+      if (!read) return network;
       if (e.resultingClientId) fromCache.add(e.resultingClientId);
-      return hit;
+      return read.hit;
     }
     if (fromCache.has(e.clientId)) {
-      const hit = await fromCacheCopy();
-      if (hit) return hit;
+      compareCache = true;
+      const read = await readCache();
+      if (read) return read.hit;
     }
     try {
       return await network;

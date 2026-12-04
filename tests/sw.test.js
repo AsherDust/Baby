@@ -22,7 +22,21 @@ function eq(actual, expected, label = '') {
 
 const ORIGIN = 'https://baby.test';
 const keyOf = (url) => url.replace(ORIGIN, '').replace(/^\//, '').replace(/\?.*$/, '');
-const res = (body, status = 200, type = 'basic') => ({ ok: status >= 200 && status < 300, status, type, body, clone: () => res(body, status, type), text: async () => body });
+// 和真的 Response 一样，内容只能读一次：读过（交给页面、存进缓存、text()）之后再 clone 或 text 就报错
+const res = (body, status = 200, type = 'basic') => {
+  const r = { ok: status >= 200 && status < 300, status, type, body, bodyUsed: false };
+  const use = () => {
+    if (r.bodyUsed) throw new TypeError('Response body is already used');
+    r.bodyUsed = true;
+  };
+  r.consume = use;
+  r.clone = () => {
+    if (r.bodyUsed) throw new TypeError('Response body is already used');
+    return res(body, status, type);
+  };
+  r.text = async () => { use(); return body; };
+  return r;
+};
 const handlers = {};
 const cache = new Map();
 const net = new Map();
@@ -57,7 +71,7 @@ globalThis.caches = {
     const key = keyOf(typeof req === 'string' ? req : req.url);
     return cache.has(key) ? res(cache.get(key)) : undefined;
   },
-  open: async () => ({ put: async (req, r) => { cache.set(keyOf(req.url), r.body); }, addAll: async (reqs) => { added.push(...reqs); } }),
+  open: async () => ({ put: async (req, r) => { r.consume(); cache.set(keyOf(req.url), r.body); }, addAll: async (reqs) => { added.push(...reqs); } }),
   keys: async () => cacheNames,
   delete: async (name) => { deleted.push(name); return true; },
 };
@@ -110,7 +124,7 @@ function request(path, { navigate = false, clientId = '', resultingClientId = ''
     clientId,
     resultingClientId,
     response: null,
-    respondWith(p) { p.then((r) => { e.response = r; }, (err) => { e.error = err; }); },
+    respondWith(p) { p.then((r) => { r.consume(); e.response = r; }, (err) => { e.error = err; }); },
     waitUntil() {},
   };
   handlers.fetch(e);
