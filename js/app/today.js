@@ -116,8 +116,8 @@
         <p class="eyebrow">今天该记</p>
         <ul class="todo">
           ${todoMoodCare(today)}
-          ${todoMood(today)}
           ${todoWeight(M.weightSummary(app.state, today), M.gainStatus(app.state, today))}
+          ${todoMood(today)}
           ${todoKicks(ga, now)}
           ${todoMeal(now)}
           ${todoCheckup(M.nextCheckup(rows))}
@@ -156,8 +156,8 @@
       <li class="todo-item">
         <span class="todo-icon">${A.icon.scale}</span>
         <div class="todo-body">
-          <div class="todo-head">
-            <p class="todo-title">称个体重</p>
+          <div class="todo-head todo-weight-head">
+            <p class="todo-title">称个体重吧</p>
             <form class="quick-form" data-form="quick-weight" novalidate>
               <input id="quick-kg" name="kg" inputmode="decimal" autocomplete="off" placeholder="${ws.latest ? kg(ws.latest.kg) : '56.2'}" aria-label="今天的体重（千克）" data-keep>
               <span class="unit-label">kg</span>

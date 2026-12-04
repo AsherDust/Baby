@@ -262,7 +262,7 @@
       <li class="todo-item">
         <span class="todo-icon">${A.icon.smile}</span>
         <div class="todo-body">
-          <p class="todo-title">今天心情怎么样？</p>
+          <p class="todo-title">今天心情怎么样</p>
           <div class="mood-quick" role="group" aria-label="选一个心情，去写几句">
             ${J.MOODS.map((m) => `
               <button type="button" class="mood-quick-btn mood-${m.id}" data-action="journal-start" data-mood="${m.id}">

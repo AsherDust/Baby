@@ -122,6 +122,7 @@
 .todo-actions { margin-top: 8px; }
 /* 标题和右边的小表单、链接放一行，省地方 */
 .todo-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; }
+.todo-weight-head { align-items: flex-start; }
 .todo-head .link { flex: none; }
 .quick-form { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
 .todo-head .quick-form { margin-top: 0; }
@@ -158,6 +159,6 @@
 }
 
 @media (max-width: 720px), (pointer: coarse) {
-  .quick-form input { height: 44px; font-size: 20px; }
-  .quick-form .btn-sm { height: 44px; }
+  .quick-form input { height: 36px; font-size: 20px; }
+  .quick-form .btn-sm { height: 36px; }
 }
