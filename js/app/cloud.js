@@ -316,7 +316,8 @@
     try {
       body = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: fromB64(env.iv), additionalData: aad(name) }, await aesKey(c), fromB64(env.data)));
     } catch (e) {
-      throw new CloudError('密码不对，解不开云端的数据', 'key');
+      // 盐对得上，同样的密码算出来的钥匙一定一样：解不开是文件坏了、被改过或者挪了地方（连接时填错密码另外说，见 connect）
+      throw new CloudError('解不开云端的数据，可能是文件坏了或者被改过', 'key');
     }
     if (env.zip === 'gzip') {
       if (!canZip) throw new CloudError('这个浏览器太旧了，打不开云端压缩过的数据', 'format');
@@ -513,7 +514,8 @@
         const r = await pull(c, head);
         if (r) {
           addMerge(merge, r);
-          c.merged = { ...JSON.parse(JSON.stringify(merge)), at: Date.now() };
+          // 拉了但什么都没合进来、也没要说一声的：不记，设置里还写上一次真合进来的
+          if (pulledAny(merge) || merge.notes.length || merge.kept) c.merged = { ...JSON.parse(JSON.stringify(merge)), at: Date.now() };
           keep(c);
           announce(merge);
         }
@@ -708,7 +710,14 @@
     c.salt = env ? env.kdf.salt : toB64(crypto.getRandomValues(new Uint8Array(16)));
     c.iter = env ? env.kdf.iter : settings.iter;
     c.key = toB64(await deriveKey(f.password, fromB64(c.salt), c.iter));
-    if (raw) await unseal(c, Sy.MAIN, raw);
+    if (raw) {
+      try {
+        await unseal(c, Sy.MAIN, raw);
+      } catch (e) {
+        // 钥匙是用云端的盐和刚填的密码算的：这时解不开就是密码填错了
+        throw e.code === 'key' ? new CloudError('密码不对，解不开云端的数据', 'key') : e;
+      }
+    }
     return c;
   }
 
@@ -745,7 +754,7 @@
     switch (status.state) {
       case 'syncing': return '正在同步…';
       case 'pending': return '有改动，马上传上去';
-      case 'offline': return `没联网，联网后自动同步${config && config.last ? `（上次同步：${lastText()}）` : ''}`;
+      case 'offline': return '没联网，联网后自动同步';
       case 'error': return `同步出错：${status.message}`;
       case 'idle': return config && config.last ? `已同步 · ${lastText()}` : '还没同步过';
       default: return '';
@@ -761,8 +770,8 @@
     }
     const line = document.querySelector('.cloud-state');
     if (line) {
-      line.textContent = statusText();
-      line.classList.toggle('cloud-state-error', status.state === 'error');
+      line.textContent = settingsStatusText();
+      line.className = stateClass();
     }
   }
 
@@ -773,45 +782,55 @@
     return `<button type="button" class="icon-btn cloud-badge cloud-${status.state}" data-action="open-settings" aria-label="${esc(label)}" title="${esc(label)}">${A.icon.cloud}</button>`;
   }
 
-  /** 设置里写一行：上次从云端合进来了什么、上次传上去了什么（分开记的，各写各的时间）；点「详情」看全部 */
+  /** 设置里写的状态：人已经在这了，报错只说出了什么事，不再写「到设置 → 云同步」「设置 → 刷新页面」怎么去 */
+  const settingsStatusText = () => statusText().replace('到「设置 → 云同步」', '').replace('（设置 → 刷新页面）', '');
+
+  /** 设置里状态那一行的样式：前面的小圆点跟页头小云朵一个颜色，还没同步过是灰的，出错整行变红 */
+  const stateClass = () => `cloud-state cloud-dot-${status.state === 'idle' && !(config && config.last) ? 'never' : status.state}${status.state === 'error' ? ' cloud-state-error' : ''}`;
+
+  /** 设置里两行摘要：上次合进来了什么、上次传上去了什么，各写各的时间，最多说两样；全部的在「详情」里 */
   function reportLine() {
     const m = config && config.merged;
     const p = config && config.pushed;
-    const parts = [];
-    if (m && m.restored) parts.push(`上次从云端整份拿下来（${dayTime(m.at, ui.today)}）`);
+    const few = (list) => `${list.slice(0, 2).join('，')}${list.length > 2 ? ` 等 ${list.length} 样` : ''}`;
+    const lines = [];
+    if (m && m.restored) lines.push(`上次合进来（${dayTime(m.at, ui.today)}）：云端的整份记录。`);
     else if (m) {
-      const rows = app.syncRows(m);
-      parts.push(`上次合进来（${dayTime(m.at, ui.today)}）：${rows.slice(0, 2).map(([w, n]) => `${w}${n.replace(/，/g, '、')}`).join('，')}${rows.length > 2 ? ` 等 ${rows.length} 样` : ''}`);
+      const rows = app.syncRows(m).map(([w, n]) => `${w}${n.replace(/，/g, '、')}`);
+      // 要说一声的、留了这台的：只说有几条，内容在「详情」里
+      const extra = [m.kept ? `${m.kept} 条保留本机` : '', m.notes.length ? `${m.notes.length} 条提醒` : ''].filter(Boolean).join('，');
+      const what = rows.length ? `${few(rows)}${extra ? `；另有 ${extra}` : ''}` : extra ? `记录没有变，有 ${extra}` : '';
+      if (what) lines.push(`上次合进来（${dayTime(m.at, ui.today)}）：${what}。`);
     }
     const files = p ? app.pushedText(p) : [];
-    if (files.length) parts.push(`上次传上去（${dayTime(p.at, ui.today)}）：${files.slice(0, 2).join('、')}${files.length > 2 ? ` 等 ${files.length} 样` : ''}`);
-    if (!parts.length) return '';
-    return `<p class="hint cloud-report">${esc(parts.join('。'))}。<button type="button" class="link" data-action="cloud-report">详情</button></p>`;
+    if (files.length) lines.push(`上次传上去（${dayTime(p.at, ui.today)}）：${few(files)}。`);
+    if (!lines.length) return '';
+    return `<p class="hint cloud-report">${lines.map(esc).join('<br>')}<button type="button" class="link" data-action="cloud-report">详情</button></p>`;
   }
 
-  /** 设置里的「云同步」一块 */
+  /** 设置里的「云同步」一块：连上以后只写状态、仓库，原理和这台设备的名字在「修改设置」里 */
   function viewCloudSettings() {
     if (!config) {
       return `
         <section class="settings-data settings-cloud">
           <h3>云同步</h3>
-          <p class="hint">用自己的 GitHub 私有仓库存一份加密的记录：打开时自动拉最新的，改了自动传上去。换手机、爸爸妈妈两台手机一起记都方便。</p>
+          <p class="hint">多台手机一起记、换手机不丢。记录加密后存进你自己的 GitHub 私有仓库。</p>
           <div class="btn-row">
             <button type="button" class="btn btn-ghost btn-sm" data-action="cloud-setup">${A.icon.cloud}设置云同步</button>
           </div>
         </section>`;
     }
+    const where = `${esc(config.repo)}${config.folder && config.folder !== FOLDER ? ` / ${esc(config.folder)}` : ''}`;
     return `
       <section class="settings-data settings-cloud">
         <h3>云同步</h3>
-        <p class="hint">加密后存在 GitHub 仓库 <b>${esc(config.repo)}</b>${config.folder ? ` 的「${esc(config.folder)}」文件夹` : ''}里，GitHub 上看到的只是乱码。打开时自动拉最新的，改了自动传上去。</p>
-        <p class="hint">这台设备：${esc(device.name)}（编号 ${device.id}）</p>
-        <p class="hint cloud-state${status.state === 'error' ? ' cloud-state-error' : ''}" aria-live="polite">${esc(statusText())}</p>
+        <p class="${stateClass()}" aria-live="polite">${esc(settingsStatusText())}</p>
+        <p class="hint cloud-repo">GitHub 仓库 ${where} · 加密存储</p>
         ${reportLine()}
         <div class="btn-row">
           <button type="button" class="btn btn-ghost btn-sm" data-action="cloud-sync">立即同步</button>
           <button type="button" class="btn btn-ghost btn-sm" data-action="cloud-setup">修改设置</button>
-          <button type="button" class="btn btn-quiet btn-sm" data-action="cloud-off">断开</button>
+          <button type="button" class="btn btn-quiet btn-sm" data-action="cloud-off">断开云同步</button>
         </div>
       </section>`;
   }
@@ -862,7 +881,16 @@
             <input name="confirm" type="password" autocomplete="new-password">
           </label>
         </div>
-        <p class="hint">云端的数据用这个密码加密，什么字都可以（不能有空格），越长越难猜。每台手机填同一个；忘了就打不开云端的数据，手机上的记录不受影响。这台手机只记下由密码算出来的钥匙，不存密码本身。Token 要保管好，别发给别人。</p>
+        <p class="hint">每台手机填同一个密码；忘了就打不开云端的数据，手机上的记录不受影响。</p>
+        <details class="cloud-help">
+          <summary>关于加密</summary>
+          <ul>
+            <li>上传前先用这个密码加密，GitHub 上看到的只是乱码</li>
+            <li>什么字都可以（不能有空格），越长越难猜</li>
+            <li>这台手机只记下由密码算出来的钥匙，不存密码本身</li>
+            <li>Token 要保管好，别发给别人</li>
+          </ul>
+        </details>
         <p class="form-error" hidden></p>
         <div class="dialog-actions">
           <span class="spacer"></span>
@@ -889,7 +917,7 @@
       } catch (e) {
         button.disabled = false;
         button.textContent = '连接并同步';
-        return formError(form, e.message);
+        return formError(form, e.message.replace('到「设置 → 云同步」', ''));
       }
       if (current) current.abort();
       config = c;

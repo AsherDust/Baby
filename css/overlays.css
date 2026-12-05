@@ -42,22 +42,30 @@ dialog::backdrop { background: var(--backdrop); backdrop-filter: blur(2px); }
 .facts dt, .facts-sep, .facts-none { color: var(--ink-3); }
 .facts dd { margin: 0; }
 .btn-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
-.cloud-state { color: var(--ink-2); }
+.cloud-state { margin: 0; font-size: 13px; color: var(--ink-2); }
+.cloud-state::before { content: ''; display: inline-block; width: 7px; height: 7px; margin-right: 6px; border-radius: 50%; background: var(--leaf-deep); vertical-align: 1px; }
+.cloud-dot-pending::before, .cloud-dot-syncing::before { background: var(--honey); }
+.cloud-dot-offline::before, .cloud-dot-never::before { background: var(--ink-3); }
+.cloud-dot-syncing::before { animation: cloud-pulse 1.2s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .cloud-dot-syncing::before { animation: none; } }
 .cloud-state-error { color: var(--red); }
+.cloud-state-error::before { background: var(--red); }
+.cloud-report .link { margin-left: 8px; }
 
 /* 云同步的设置面板 */
 .cloud-help { font-size: 13.5px; color: var(--ink-2); }
 .cloud-help summary { cursor: pointer; color: var(--honey-deep); font-weight: 600; }
-.cloud-help ol { margin: 8px 0 0; padding-left: 20px; line-height: 1.7; }
+.cloud-help ol, .cloud-help ul { margin: 8px 0 0; padding-left: 20px; line-height: 1.7; }
 .cloud-help a { color: var(--honey-deep); }
 
 /* 云同步的变动：从云端合进来的、传上去的 */
-.merge-head { margin: 4px 0 -4px; font-size: 14px; color: var(--ink-2); }
+.merge-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 4px 0 -4px; font-size: 14px; color: var(--ink-2); }
+.merge-time { flex: none; font-weight: 400; font-size: 13px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
 .merge-list { margin: 0; padding: 0; list-style: none; }
-.merge-list li { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 9px 2px; border-top: 1px dashed var(--line); font-size: 14.5px; }
+.merge-list li { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 9px 2px; border-top: 1px dashed var(--line); font-size: 13px; }
 .merge-list li:first-child { border-top: 0; }
 .merge-list b { flex: none; font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
-.merge-same { margin: 0; padding: 14px; border-radius: 14px; background: var(--field); color: var(--ink-2); font-size: 14.5px; text-align: center; }
+.merge-same { margin: 0; padding: 14px; border-radius: 14px; background: var(--field); color: var(--ink-2); font-size: 13px; text-align: center; }
 .merge-note { display: flex; align-items: flex-start; gap: 8px; margin: 0; padding: 10px 14px; border-radius: 12px; background: var(--honey-glow); color: var(--warn-ink); font-size: 13.5px; }
 .merge-note svg { flex: none; width: 16px; height: 16px; margin-top: 2px; }
 

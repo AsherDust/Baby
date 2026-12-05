@@ -273,7 +273,7 @@ const sinceCalls = () => {
     log(/要在 https 的网址下用/.test(formError()) && setupOpen() && !w.Baby.app.cloudOn(), '浏览器不给加密（不是 https）：提示要用 https 打开，不连', formError());
     fill({ repo: 'https://github.com/AsherDust/BabySync', token: 'github_pat_bad', password: PASSWORD, confirm: PASSWORD });
     await until(() => /Token/.test(formError()));
-    log(/Token 不对/.test(formError()) && setupOpen(), 'Token 不对时在面板里提示', formError());
+    log(/Token 不对或者过期了，换一个/.test(formError()) && !/设置 →/.test(formError()) && setupOpen(), 'Token 不对时在面板里提示', formError());
     repo.push = false;
     fill({ token: TOKEN });
     await until(() => /只能读/.test(formError()));
@@ -296,8 +296,8 @@ const sinceCalls = () => {
     log(cloud().key && !('password' in cloud()) && !Object.values(cloud()).includes(PASSWORD), '这台手机记下钥匙，不存密码');
     log(/记录已经传上去/.test(toastText()) && $('.cloud-badge.cloud-idle'), '提示传好了，页头出现小云朵', toastText());
     await openSettings();
-    log(text('.settings-cloud').includes(`这台设备：妈妈的手机（编号 ${momId}）`), '设置里写着这台设备的名字和编号', text('.settings-cloud'));
-    log(/AsherDust\/BabySync/.test(text('.settings-cloud')) && /已同步 · (今天|\d+月\d+日) \d\d:\d\d/.test(text('.settings-cloud .cloud-state')) && /云端也有一份/.test(text('#settings-dialog')),
+    log(!text('.settings-cloud').includes(momId) && !/乱码|自动拉最新/.test(text('.settings-cloud')), '设置里不重复写设备编号、同步原理（都在修改设置里）', text('.settings-cloud'));
+    log(/^GitHub 仓库 AsherDust\/BabySync · 加密存储$/.test(text('.settings-cloud .cloud-repo')) && /已同步 · (今天|\d+月\d+日) \d\d:\d\d/.test(text('.settings-cloud .cloud-state')) && /云端也有一份/.test(text('#settings-dialog')),
       '设置里写着仓库和上次同步的时间', text('.settings-cloud'));
     await closeSettings();
 
@@ -371,6 +371,25 @@ const sinceCalls = () => {
     w.Baby.app.persist();
     await settled();
     log(!calls().some((c) => c.method !== 'GET'), '这台设备自己的东西变了（弹过一个提醒）也不提交', JSON.stringify(calls().map((c) => `${c.method} ${c.path}`)));
+    // 拉了一次、什么都没合进来：上次合进来的那份照旧，不换成空的
+    const mergedBefore = JSON.stringify(w.Baby.app.cloud.config().merged);
+    w.Baby.app.cloud.config().head = 'stale';
+    const idle = await w.Baby.app.cloud.syncNow('manual');
+    log(idle.ok && !idle.result.merge.stats.some((x) => x.added || x.updated || x.dropped) && JSON.stringify(w.Baby.app.cloud.config().merged) === mergedBefore,
+      '拉了但没有改动：不记，设置里还是上一次合进来的', JSON.stringify(w.Baby.app.cloud.config().merged));
+    // 只有要说一声的、留了这台的：摘要说有几条，详情里说记录没变
+    const onlyNotes = { at: Date.now(), restored: false, stats: [], kept: 1, notes: ['merge.note.timing'] };
+    w.Baby.app.cloud.config().merged = onlyNotes;
+    await openSettings();
+    log(/上次合进来（(今天|\d+月\d+日) \d\d:\d\d）：记录没有变，有 1 条保留本机，1 条提醒。/.test(text('.settings-cloud .cloud-report')), '只有提醒时摘要也写一句', text('.settings-cloud .cloud-report'));
+    await closeSettings();
+    w.Baby.app.openSyncSheet({ merged: onlyNotes, pushed: null });
+    await until(() => d.getElementById('sheet-dialog').open);
+    log(/记录没有加、改、删/.test(text('#sheet-dialog .merge-sheet')) && /正在计时/.test(text('#sheet-dialog .merge-sheet')), '只有提醒时详情说记录没变，并列出提醒', text('#sheet-dialog .merge-sheet'));
+    d.querySelector('#sheet-dialog [data-action="close-dialog"]').click();
+    await wait(0);
+    if (w.history.state && w.history.state.sheet) await new Promise((r) => w.addEventListener('popstate', () => setTimeout(r, 0), { once: true }));
+    w.Baby.app.cloud.config().merged = JSON.parse(mergedBefore);
 
     // ---- 妈妈删掉那条，爸爸那边也没了 ----
     const entry = w.Baby.app.state.journal.find((e) => e.text === '爸爸今天哄睡成功');
@@ -378,16 +397,39 @@ const sinceCalls = () => {
     w.Baby.app.persist();
     await settled();
     await until(() => status() === 'idle');
+    const momAfterDrop = snapshot();
     await open(null, dad);
     await until(() => /删 1 条/.test(toastText()));
-    log(!state().journal.some((e) => e.text === '爸爸今天哄睡成功') && /心情跟着对方删 1 条/.test(toastText()), '妈妈删掉的，爸爸那边同步后也删了', toastText());
+    log(!state().journal.some((e) => e.text === '爸爸今天哄睡成功') && /心情删 1 条/.test(toastText()), '妈妈删掉的，爸爸那边同步后也删了', toastText());
+
+    // ---- 拉下来的只有同步记号：合并后数据变了，但没有一条记录加、改、删 ----
+    // 爸爸记一条马上删掉：云端多了一个「删过」的标记，妈妈那边本来就没有这条
+    w.Baby.journal.add(w.Baby.app.state, { mood: 'calm', text: '记错了马上删', date: TODAY }, TODAY, Date.now());
+    w.Baby.journal.remove(w.Baby.app.state, w.Baby.app.state.journal.find((e) => e.text === '记错了马上删').id);
+    calls = sinceCalls();
+    w.Baby.app.persist();
+    await settled();
+    await until(() => status() === 'idle');
+    const dadPushed = calls().filter((c) => c.path === '/git/trees').map((c) => c.body.tree.map((e) => e.path.split('/').pop()));
+    log(dadPushed.length === 1 && dadPushed[0].every((f) => f.startsWith('changes-')), '记了又删：只传同步记号（changes 文件），记录文件不动', JSON.stringify(dadPushed));
+    const dadMarks = snapshot();
+    const momMerged = JSON.parse(momAfterDrop[CLOUD]).merged;
+    calls = sinceCalls();
+    await open(null, momAfterDrop);
+    await until(() => cloud().head === repo.head());
+    await settled();
+    const pulledMarks = calls().some((c) => c.method === 'GET' && /\/git\/blobs\//.test(c.path));
+    log(pulledMarks && JSON.stringify(cloud().merged) === JSON.stringify(momMerged) && !/云端有新的记录/.test(toastText()),
+      '拉下来的只有同步记号：不记、不提示，设置里还是上一次合进来的', `${pulledMarks} ${JSON.stringify(calls().map((c) => `${c.method} ${c.path}`))} ${JSON.stringify(cloud().merged)}`);
+    await open(null, dadMarks);
+    await settled();
 
     // ---- 断网 ----
     repo.offline = true;
     await openSettings();
     d.querySelector('.settings-cloud [data-action="cloud-sync"]').click();
     await until(() => status() === 'offline');
-    log(/没联网/.test(text('.settings-cloud .cloud-state')) && $('.cloud-badge.cloud-offline'), '没联网时写着联网后自动同步', text('.settings-cloud .cloud-state'));
+    log(text('.settings-cloud .cloud-state') === '没联网，联网后自动同步' && $('.cloud-badge.cloud-offline'), '没联网时写着联网后自动同步，不重复写上次同步的时间', text('.settings-cloud .cloud-state'));
     repo.offline = false;
     w.dispatchEvent(new w.Event('online'));
     await until(() => status() === 'idle');
@@ -397,7 +439,7 @@ const sinceCalls = () => {
     const syncBtn = () => d.querySelector('.settings-cloud [data-action="cloud-sync"]');
     repo.authOk = false;
     const unauthorized = await w.Baby.app.cloud.syncNow('poll');
-    log(unauthorized.error?.code === 401 && /Token 不对/.test(text('.settings-cloud .cloud-state')),
+    log(unauthorized.error?.code === 401 && text('.settings-cloud .cloud-state') === '同步出错：Token 不对或者过期了，换一个',
       'Token 失效（401）时写明原因', text('.settings-cloud .cloud-state'));
     calls = sinceCalls();
     w.Baby.model.upsertWeight(w.Baby.app.state, TODAY, 56.6);
@@ -810,12 +852,12 @@ const sinceCalls = () => {
     $('#toast [data-action="cloud-report"]').click();
     await until(() => d.getElementById('sheet-dialog').open);
     let sheetText = text('#sheet-dialog .merge-sheet');
-    log(/同步的变动/.test(sheetText) && mergedRows(sheetText) && /上次传到云端的（(今天|\d+月\d+日) \d\d:\d\d）/.test(sheetText),
+    log(/同步的变动/.test(sheetText) && mergedRows(sheetText) && /上次传到云端的 ?(今天|\d+月\d+日) \d\d:\d\d/.test(sheetText),
       '点提示条上的「详情」：列出这次合进来的每样加了几条；传上去的那块是上一次传的，写着时间', sheetText);
     await closeSheet();
     await openSettings();
-    const mergedLine = /上次合进来（(今天|\d+月\d+日) \d\d:\d\d）：血压加 1 条，用药和补剂加 1 条 等 3 样/;
-    log(mergedLine.test(text('.settings-cloud .cloud-report')), '设置里写着上次合进来了什么', text('.settings-cloud .cloud-report'));
+    const mergedLine = /^上次合进来（(今天|\d+月\d+日) \d\d:\d\d）：血压加 1 条，用药和补剂加 1 条 等 3 样。/;
+    log(mergedLine.test(text('.settings-cloud .cloud-report')), '设置里摘要写着上次从云端带回几处改动，明细在详情里', text('.settings-cloud .cloud-report'));
     await closeSettings();
     res = await sync();
     log(res.ok && res.result.push.upload.includes(oct.slice(10)), '分支能推了，再同步就传上去', said(res));
@@ -826,7 +868,7 @@ const sinceCalls = () => {
     log(res.ok && !res.result.merge.stats.length && res.result.push.upload.length > 0, '又记了一笔：这次只传、没合');
     await openSettings();
     const line = text('.settings-cloud .cloud-report');
-    log(mergedLine.test(line) && /上次传上去（(今天|\d+月\d+日) \d\d:\d\d）：2026年10月的记录/.test(line), '只传不合以后：设置里上次合进来的还在，另写上次传上去了哪些', line);
+    log(mergedLine.test(line) && /上次传上去（(今天|\d+月\d+日) \d\d:\d\d）：2026年10月的记录。详情$/.test(line), '只传不合以后：带回的那行还在，另一行写着传上去了什么', line);
     $('.settings-cloud [data-action="cloud-report"]').click();
     await until(() => d.getElementById('sheet-dialog').open);
     sheetText = text('#sheet-dialog .merge-sheet');

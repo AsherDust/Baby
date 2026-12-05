@@ -240,7 +240,7 @@
     ]);
   }
 
-  /** 传上去的文件给人看的名字：档案、某个月的记录；改过、删过的标记只在没有别的时才说 */
+  /** 传上去的文件给人看的名字：档案、某个月的记录；同步记号（改过、删过的标记）只在没有别的时才说 */
   function pushedText(pushed) {
     const month = (name) => {
       const m = globalThis.Baby.sync.monthOfFile(name);
@@ -249,30 +249,31 @@
     const names = [];
     const add = (s) => { if (!names.includes(s)) names.push(s); };
     for (const name of pushed.upload) {
-      if (name === 'main.json') add('档案、产检、待产包这些');
+      if (name === 'main.json') add('档案和清单');
       else if (name.startsWith('records-')) add(month(name));
     }
     for (const name of pushed.remove) if (name.startsWith('records-')) add(`${month(name)}（那个月的删光了）`);
-    if (!names.length && (pushed.upload.length || pushed.remove.length)) add('改过、删过的标记');
+    if (!names.length && (pushed.upload.length || pushed.remove.length)) add('同步记号');
     return names;
   }
 
   /** 同步的变动：上次从云端合进来的每样加几条、改几条、删几条，要说一声的；上次这台传上去了哪些。两样分开记、各有时间 */
   function openSyncSheet({ merged, pushed }) {
-    const when = (x) => (x && x.at ? `（${app.dayTime(x.at, ui.today)}）` : '');
+    const when = (x) => (x && x.at ? `<span class="merge-time">${app.dayTime(x.at, ui.today)}</span>` : '');
     const rows = merged ? syncRows(merged) : [];
     const files = pushed ? pushedText(pushed) : [];
     const pulled = !merged ? '<p class="merge-same">还没有从云端合进来过记录。</p>'
       : merged.restored ? '<p class="merge-same">这台原来没有记录，云端的整份都拿下来了。</p>'
+        : !rows.length ? '<p class="merge-same">记录没有加、改、删，只有下面要说一声的。</p>'
         : `<ul class="merge-list">${rows.map(([what, n]) => `<li><span>${what}</span><b>${n}</b></li>`).join('')}</ul>`;
     sheetDialog.innerHTML = `
       <div class="dialog-body merge-sheet">
         ${dialogHead('同步的变动')}
-        <h3 class="merge-head">上次从云端合进来的${when(merged)}</h3>
+        <h3 class="merge-head"><span>上次从云端合进来的</span>${when(merged)}</h3>
         ${pulled}
         ${merged && merged.kept ? `<p class="hint">另有 ${merged.kept} 条两边不一样，这台改得更晚或者分不出先后，留的是这台手机上的。</p>` : ''}
         ${merged ? merged.notes.map((n) => `<p class="merge-note">${A.icon.alert}<span>${t(n)}</span></p>`).join('') : ''}
-        <h3 class="merge-head">上次传到云端的${when(pushed)}</h3>
+        <h3 class="merge-head"><span>上次传到云端的</span>${when(pushed)}</h3>
         ${files.length ? `<ul class="merge-list merge-files">${files.map((s) => `<li><span>${esc(s)}</span></li>`).join('')}</ul>` : '<p class="merge-same">还没有传上去过文件。</p>'}
         <div class="dialog-actions">
           <span class="spacer"></span>

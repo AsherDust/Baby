@@ -119,9 +119,9 @@
     'merge.updated.entry': '改 {n} 条',
     'merge.updated.item': '改 {n} 项',
     'merge.updated.copy': '改 {n} 份',
-    'merge.dropped.entry': '跟着对方删 {n} 条',
-    'merge.dropped.item': '跟着对方删 {n} 项',
-    'merge.dropped.copy': '跟着对方删 {n} 份',
+    'merge.dropped.entry': '删 {n} 条',
+    'merge.dropped.item': '删 {n} 项',
+    'merge.dropped.copy': '删 {n} 份',
     // 合并：要说一声的
     'merge.note.timing': '两边都有正在计时的喂奶或睡觉，对方那条先没合；都停了以后再合一次',
     'merge.note.birthTheirs': '两边宝宝的出生日期不一样，用的是对方后来改的',
