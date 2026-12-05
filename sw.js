@@ -1,7 +1,7 @@
 // 先走网络拿最新的，没网或网太慢时用上次缓存的，这样装到主屏幕后离线也能打开
 // 故事正文（data/stories/*.json）不预先下载，打开过一次的会照常存进缓存
 // 文件挪了位置或改了名字时把版本号加一，旧缓存会整个删掉；index.html 里加了文件也要加进这里，单元测试会查
-const CACHE = 'honey-pot-v10';
+const CACHE = 'honey-pot-v11';
 const FILES = [
   './',
   'index.html',
@@ -99,6 +99,16 @@ function fresh(req) {
   return fetch(req, { cache: 'no-cache' });
 }
 
+// 服务器出错、找不到（404、5xx）时和没网一样先用缓存；打开页面时的跳转要交给浏览器去跳
+function usable(res) {
+  return res.ok || res.type === 'opaqueredirect';
+}
+
+// 打开页面的网址去掉 ? 后面的参数再存：同一个页面只留一份，不会离线时翻出很久以前带参数存的旧版
+function cacheKey(req) {
+  return req.mode === 'navigate' ? new Request(req.url.split('?')[0]) : req;
+}
+
 function cached(req) {
   return caches.match(req, { ignoreSearch: true }).then((hit) => hit || (req.mode === 'navigate' ? caches.match('index.html') : undefined));
 }
@@ -133,7 +143,7 @@ self.addEventListener('fetch', (e) => {
         const read = await readCache();
         if (read && (await read.stale.text()) !== (await res.clone().text())) behind = true;
       }
-      await caches.open(CACHE).then((c) => c.put(req, copy)).catch(() => {});
+      await caches.open(CACHE).then((c) => c.put(cacheKey(req), copy)).catch(() => {});
     }
     return res;
   });
@@ -144,10 +154,11 @@ self.addEventListener('fetch', (e) => {
       const slow = new Promise((resolve) => setTimeout(resolve, SLOW_MS, 'slow'));
       try {
         const first = await Promise.race([network, slow]);
-        if (first !== 'slow') return first;
+        if (first !== 'slow' && usable(first)) return first;
       } catch (err) {
         // 没网：下面用缓存
       }
+      // 网太慢、没网或服务器出错：用缓存
       compareCache = true;
       const read = await readCache();
       if (!read) return network;
@@ -159,12 +170,16 @@ self.addEventListener('fetch', (e) => {
       const read = await readCache();
       if (read) return read.hit;
     }
+    let res;
     try {
-      return await network;
+      res = await network;
+      if (usable(res)) return res;
     } catch (err) {
       const hit = await cached(req);
       if (hit) return hit;
       throw err;
     }
+    // 服务器出错：缓存里有就用缓存，没有才把出错的回应交给页面
+    return (await cached(req)) || res;
   })());
 });

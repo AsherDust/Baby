@@ -21,7 +21,8 @@ function eq(actual, expected, label = '') {
 // ---------- 假的环境 ----------
 
 const ORIGIN = 'https://baby.test';
-const keyOf = (url) => url.replace(ORIGIN, '').replace(/^\//, '').replace(/\?.*$/, '');
+const pathOf = (url) => url.replace(ORIGIN, '').replace(/^\//, '');
+const keyOf = (url) => pathOf(url).replace(/\?.*$/, '');
 // 和真的 Response 一样，内容只能读一次：读过（交给页面、存进缓存、text()）之后再 clone 或 text 就报错
 const res = (body, status = 200, type = 'basic') => {
   const r = { ok: status >= 200 && status < 300, status, type, body, bodyUsed: false };
@@ -67,11 +68,14 @@ globalThis.self = {
   clients: { claim: async () => { claimed = true; }, matchAll: async () => [{ postMessage: (m) => posted.push(m) }] },
 };
 globalThis.caches = {
-  match: async (req) => {
-    const key = keyOf(typeof req === 'string' ? req : req.url);
-    return cache.has(key) ? res(cache.get(key)) : undefined;
+  // 和真的一样：存的时候带着 ? 后面的参数；ignoreSearch 时返回最早存进去的那条
+  match: async (req, { ignoreSearch = false } = {}) => {
+    const url = pathOf(typeof req === 'string' ? req : req.url);
+    const found = [...cache.keys()].find((k) => (ignoreSearch ? keyOf(k) === keyOf(url) : k === url));
+    return found === undefined ? undefined : res(cache.get(found));
   },
-  open: async () => ({ put: async (req, r) => { r.consume(); cache.set(keyOf(req.url), r.body); }, addAll: async (reqs) => { added.push(...reqs); } }),
+  // 同一个网址再存一次：旧的删掉，新的排到最后
+  open: async () => ({ put: async (req, r) => { r.consume(); const key = pathOf(req.url); cache.delete(key); cache.set(key, r.body); }, addAll: async (reqs) => { added.push(...reqs); } }),
   keys: async () => cacheNames,
   delete: async (name) => { deleted.push(name); return true; },
 };
@@ -208,15 +212,52 @@ test('别的网站的请求（比如 GitHub）不经过这里', () => {
   handlers.fetch(e);
 });
 
-test('服务器出错、找不到：原样交给页面，不存进缓存，缓存里的好版本还在', () => {
+test('服务器出错、找不到：和没网一样用缓存里的好版本，也不覆盖它', () => {
   reset();
   cache.set('js/app.js', '好的脚本');
   const missing = request('js/app.js', { clientId: 'q1' });
   answer('js/app.js', 'Not Found', 404);
-  eq([missing.response && missing.response.status, cache.get('js/app.js')], [404, '好的脚本'], '404 交给页面，不覆盖缓存');
+  eq([missing.response && missing.response.body, cache.get('js/app.js')], ['好的脚本', '好的脚本'], '404 用缓存，不覆盖缓存');
   const broken = request('js/app.js', { clientId: 'q1' });
   answer('js/app.js', 'oops', 500);
-  eq([broken.response && broken.response.status, cache.get('js/app.js')], [500, '好的脚本'], '500 也一样');
+  eq([broken.response && broken.response.body, cache.get('js/app.js')], ['好的脚本', '好的脚本'], '500 也一样');
+});
+
+test('服务器出错、缓存里也没有：把出错的回应原样交给页面', () => {
+  reset();
+  const missing = request('js/new.js', { clientId: 'q4' });
+  answer('js/new.js', 'Not Found', 404);
+  eq([missing.response && missing.response.status, cache.has('js/new.js')], [404, false]);
+});
+
+test('打开页面时服务器出错：不等 3 秒，马上用缓存打开，脚本也跟着用缓存', () => {
+  reset();
+  cache.set('index.html', '好的页面');
+  cache.set('js/app.js', '好的脚本');
+  const page = request('index.html', { navigate: true, resultingClientId: 'q5' });
+  answer('index.html', 'Service Unavailable', 503);
+  eq(page.response && page.response.body, '好的页面');
+  const js = request('js/app.js', { clientId: 'q5' });
+  eq(js.response && js.response.body, '好的脚本', '整套都是缓存里的');
+});
+
+test('打开页面时服务器出错、缓存里也没有：把出错的回应交给浏览器', () => {
+  reset();
+  const page = request('index.html', { navigate: true, resultingClientId: 'q6' });
+  answer('index.html', 'Service Unavailable', 503);
+  eq(page.response && page.response.status, 503);
+});
+
+test('带参数打开的页面去掉参数再存，离线时不会翻出以前带参数存的旧版', () => {
+  reset();
+  const old = request('index.html?today=2026-01-01', { navigate: true, resultingClientId: 'q7' });
+  answer('index.html', '以前的页面');
+  eq([old.response && old.response.body, cache.has('index.html?today=2026-01-01')], ['以前的页面', false], '存成不带参数的那一份');
+  request('index.html', { navigate: true, resultingClientId: 'q8' });
+  answer('index.html', '新页面');
+  const offline = request('index.html?noidb', { navigate: true, resultingClientId: 'q9' });
+  fail('index.html');
+  eq(offline.response && offline.response.body, '新页面');
 });
 
 test('打开页面时遇到跳转：交给浏览器去跳，不存进缓存', () => {
