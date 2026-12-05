@@ -241,7 +241,7 @@
           </form>
           <p class="onboard-import">
             <span>${isIOS() && isStandalone() ? '之前在浏览器里记过？先在浏览器里打开蜜罐，到「设置 → 导出备份」，再回这里导入。' : '换了手机，或者有之前导出的备份？'}</span>
-            <button type="button" class="btn btn-ghost btn-sm" data-action="import-backup"${app.cloudOn() ? ' aria-disabled="true"' : ''}>导入备份</button>
+            <button type="button" class="btn btn-ghost btn-sm" data-action="import-backup"${app.cloudOn() ? ' aria-disabled="true"' : ''}>${A.icon.importFile}导入备份</button>
             <button type="button" class="btn btn-ghost btn-sm" data-action="cloud-setup">${A.icon.cloud}从云端恢复</button>
           </p>
           <p class="fineprint">记录保存在这台设备的浏览器里；只有自己设置了云同步，才会加密存到你自己的 GitHub 仓库。</p>

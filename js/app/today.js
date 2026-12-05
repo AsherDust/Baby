@@ -19,7 +19,7 @@
           <p>在浏览器里打开时，如果一个星期左右没用，iPhone 可能会自动清掉网站存的记录；从主屏幕图标打开就不会。${how}</p>
           <p class="safety-note">主屏幕图标里的记录和浏览器里是分开的两份：先在这里导出备份，再到图标里选「导入备份」。</p>
           <div class="btn-row">
-            <button type="button" class="btn btn-sm" data-action="export-backup">${A.icon.download}导出备份</button>
+            <button type="button" class="btn btn-sm" data-action="export-backup">${A.icon.exportFile}导出备份</button>
             <button type="button" class="btn btn-ghost btn-sm" data-action="hide-install-hint">知道了</button>
           </div>
         </section>`;
@@ -28,10 +28,10 @@
     if (!due || app.cloudSynced()) return '';
     return `
       <section class="safety" aria-label="数据安全">
-        <h2 class="safety-title">${A.icon.download}${due.last ? `上次备份是 ${due.days} 天前` : '还没备份过'}，存一份吧</h2>
+        <h2 class="safety-title">${A.icon.shield}${due.last ? `上次备份是 ${due.days} 天前` : '还没备份过'}，存一份吧</h2>
         <p>记录只存在这台设备的浏览器里，换手机、清理浏览器数据都会丢。导出的备份可以存到「文件」、网盘，或者发给自己。</p>
         <div class="btn-row">
-          <button type="button" class="btn btn-sm" data-action="export-backup">现在备份</button>
+          <button type="button" class="btn btn-sm" data-action="export-backup">${A.icon.exportFile}现在备份</button>
           <button type="button" class="btn btn-ghost btn-sm" data-action="snooze-backup">过几天再说</button>
         </div>
       </section>`;

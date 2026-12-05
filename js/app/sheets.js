@@ -412,8 +412,8 @@
           <p class="hint backup-state">${app.state.prefs.lastBackup ? `上次备份：${D.formatDate(app.state.prefs.lastBackup)}。` : '还没备份过。'}</p>
           <p class="hint storage-state" hidden></p>
           <div class="btn-row">
-            <button type="button" class="btn btn-ghost btn-sm" data-action="export-backup">${A.icon.download}导出备份</button>
-            <button type="button" class="btn btn-ghost btn-sm" data-action="import-backup"${app.cloudOn() ? ' aria-disabled="true"' : ''}>导入备份</button>
+            <button type="button" class="btn btn-ghost btn-sm" data-action="export-backup">${A.icon.exportFile}导出备份</button>
+            <button type="button" class="btn btn-ghost btn-sm" data-action="import-backup"${app.cloudOn() ? ' aria-disabled="true"' : ''}>${A.icon.importFile}导入备份</button>
             <button type="button" class="btn btn-quiet btn-sm" data-action="clear-all">清空全部数据</button>
           </div>
         </section>
