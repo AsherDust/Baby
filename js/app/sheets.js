@@ -355,10 +355,10 @@
       <section class="settings-data">
         <h3>宝宝</h3>
         <p class="hint">${b
-          ? `${esc(b.name || '宝宝')} · ${(B.SEXES.find((x) => x.id === b.sex) || B.SEXES[1]).name} · <span class="hint-ink">${D.formatDate(b.birthDate, { year: true })}</span>出生，${B.ageText(B.ageOf(b.birthDate, ui.today))}。`
+          ? `${esc(b.name || '宝宝')} · ${(B.SEXES.find((x) => x.id === b.sex) || B.SEXES[1]).name} · ${D.formatDate(b.birthDate, { year: true })}出生，${B.ageText(B.ageOf(b.birthDate, ui.today))}。`
           : '宝宝出生后记下来，就能开始记喂奶、睡觉、换尿布；底部的「产检」会换成「宝宝」，产检记录收进「记录」里。'}</p>
         <div class="btn-row">
-          <button type="button" class="btn ${b ? 'btn-ghost ' : ''}btn-sm" data-action="baby-birth-open">${b ? '改宝宝信息' : '宝宝出生了'}</button>
+          <button type="button" class="btn ${b ? 'btn-ghost ' : ''}btn-sm" data-action="baby-birth-open"${b ? ' aria-label="修改宝宝信息"' : ''}>${b ? '修改' : '宝宝出生了'}</button>
         </div>
       </section>`;
   }
@@ -378,7 +378,7 @@
           ${rows.map((pairs) => `<div>${pairs.map(([k, v]) => `<dt>${k}：</dt><dd>${v}</dd>`).join('')}</div>`).join('')}
         </dl>
         <div class="btn-row">
-          <button type="button" class="btn btn-ghost btn-sm" data-action="open-profile">修改</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-action="open-profile" aria-label="修改孕期信息">修改</button>
         </div>
       </section>`;
   }

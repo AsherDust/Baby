@@ -17,6 +17,7 @@
 //   hour   假装现在几点，例如 21 看晚上首页的故事卡片
 //   story / reading  今晚读哪篇（例如 prose-07）、假装朗读暂停在第几段（从 0 数）
 //   profile 改几项资料（JSON），例如 {"preWeight":48} 看体重长得偏快的样子
+//   backup 上次备份是哪天，例如 2026-09-30，看设置里「数据」那块
 //   then   打开弹窗以后再滚到哪里，例如 .settings-cloud
 //   report 假装云同步刚合进来爸爸那台记的：1 打开「同步的变动」面板，toast 只看提示条
 //   cloud  云同步：setup 打开设置面板（help=1 展开怎么创建 Token）；ok / error / offline 是设置好了以后同步成功、出错、没联网；syncing 一直在同步，pending 有改动还没传；
@@ -29,6 +30,7 @@ const today = p.get('today') || '2026-10-12';
 localStorage.clear();
 const seeded = seedScene(scenario);
 if (seeded && p.get('profile')) Object.assign(seeded.profile, JSON.parse(p.get('profile')));
+if (seeded && p.get('backup')) seeded.prefs.lastBackup = p.get('backup');
 if (seeded) localStorage.setItem('honey-pot:v1', JSON.stringify(seeded));
 const cloudMode = p.get('cloud');
 function previewMerged(kind) {
